@@ -5,16 +5,31 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
+import com.example.project.security.config.JwtService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Configuration
 @EnableWebSocketMessageBroker
+@RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private final JwtService jwtService;
+    private final UserDetailsService userDetailsService;
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
@@ -44,15 +59,31 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registration.interceptors(new ChannelInterceptor() {
             @Override
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
-                StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
-                
-                // 모든 STOMP 프레임 로그 찍기
-                System.out.println("========= [STOMP Interceptor] =========");
-                System.out.println("Command: " + accessor.getCommand());
-                System.out.println("Destination: " + accessor.getDestination());
-                System.out.println("Payload: " + new String((byte[]) message.getPayload()));
-                System.out.println("=======================================");
-                
+                StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+
+                // CONNECT 프레임의 Authorization 헤더로 사용자를 인증해 세션에 붙입니다.
+                // 헤더가 없거나 무효면 익명으로 두고, 메시지 전송 단계(ChatMessageController)에서 거절합니다.
+                if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
+                    String authHeader = accessor.getFirstNativeHeader("Authorization");
+                    if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                        String jwt = authHeader.substring(7);
+                        try {
+                            String email = jwtService.extractUsername(jwt);
+                            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                            if (jwtService.isTokenValid(jwt, userDetails)) {
+                                accessor.setUser(new UsernamePasswordAuthenticationToken(
+                                        userDetails, null, userDetails.getAuthorities()));
+                            }
+                        } catch (Exception e) {
+                            log.warn("STOMP CONNECT 토큰 검증 실패: {}", e.getMessage());
+                        }
+                    }
+                }
+
+                // 채팅 본문(payload)은 개인정보라 로그에 남기지 않습니다.
+                if (accessor != null && log.isDebugEnabled()) {
+                    log.debug("STOMP {} {}", accessor.getCommand(), accessor.getDestination());
+                }
                 return message;
             }
         });

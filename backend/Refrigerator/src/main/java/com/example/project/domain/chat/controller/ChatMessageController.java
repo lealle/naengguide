@@ -1,10 +1,13 @@
 package com.example.project.domain.chat.controller;
 
+import java.security.Principal;
 import java.util.List;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import com.example.project.domain.chat.dto.ChatMessageRequest;
 import com.example.project.domain.chat.dto.ChatMessageResponse;
 import com.example.project.domain.chat.service.ChatService;
+import com.example.project.member.domain.Users;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,7 +32,14 @@ public class ChatMessageController {
      * 목적지: /pub/chat/message
      */
     @MessageMapping("/chat/message")
-    public void sendMessage(@Payload ChatMessageRequest request) {
+    public void sendMessage(@Payload ChatMessageRequest request, Principal principal) {
+        // 보낸 사람은 payload의 senderId가 아니라 CONNECT 때 인증된 사용자로 정합니다 (위조 방지).
+        Users sender = authenticatedUser(principal);
+        if (sender == null) {
+            throw new AccessDeniedException("인증된 사용자만 메시지를 보낼 수 있습니다.");
+        }
+        request.setSenderId(sender.getUserId());
+
         // DB 저장 (이미 구현하신 서비스 호출)
         ChatMessageResponse response = chatService.saveMessage(request);
         
@@ -44,11 +55,24 @@ public class ChatMessageController {
      * 누군가 들어왔을 때 "누구님이 입장했습니다"라고 방 인원에게 알림
      */
     @MessageMapping("/chat/enter")
-    public void enterRoom(@Payload ChatMessageRequest request) {
+    public void enterRoom(@Payload ChatMessageRequest request, Principal principal) {
+        Users sender = authenticatedUser(principal);
+        if (sender == null) {
+            throw new AccessDeniedException("인증된 사용자만 입장할 수 있습니다.");
+        }
+        request.setSenderId(sender.getUserId());
         request.setContent(request.getSenderId() + "님이 입장하셨습니다.");
         request.setType("ENTER"); // 타입을 ENTER로 지정
         
         // 입장은 DB에 저장할 수도 있고, 그냥 실시간 알림만 줄 수도 있음
         messagingTemplate.convertAndSend("/sub/chat/room/" + request.getRoomId(), request);
+    }
+
+    private Users authenticatedUser(Principal principal) {
+        if (principal instanceof UsernamePasswordAuthenticationToken token
+                && token.getPrincipal() instanceof Users user) {
+            return user;
+        }
+        return null;
     }
 }
