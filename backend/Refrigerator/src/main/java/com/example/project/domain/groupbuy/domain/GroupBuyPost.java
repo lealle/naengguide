@@ -89,6 +89,22 @@ public class GroupBuyPost extends BaseTimeEntity {
     public void updateStatus(String status) {
         this.status = status;
     }
+
+    /**
+     * 글 내용 수정. null(가격은 0 이하)로 온 값은 기존 값을 유지한다.
+     */
+    public void updateContent(FoodCategory category, String title, String description, int priceTotal,
+            String meetPlaceText, LocalDate startdate, LocalDate enddate, Double lat, Double lng) {
+        if (category != null) this.category = category;
+        if (title != null) this.title = title;
+        if (description != null) this.description = description;
+        if (priceTotal > 0) this.priceTotal = priceTotal;
+        if (meetPlaceText != null) this.meetPlaceText = meetPlaceText;
+        if (startdate != null) this.startdate = startdate;
+        if (enddate != null) this.enddate = enddate;
+        if (lat != null) this.lat = lat;
+        if (lng != null) this.lng = lng;
+    }
     
     
 }

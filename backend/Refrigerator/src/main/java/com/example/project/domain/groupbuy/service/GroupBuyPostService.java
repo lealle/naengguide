@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -343,9 +344,21 @@ public class GroupBuyPostService {
         GroupBuyPost post = postRepository.findById(postId)
                 .orElseThrow(() -> new IllegalArgumentException("해당 게시글이 존재하지 않습니다."));
 
-        // 1. 글 내용 수정 (더티 체킹 활용을 위해 필드 업데이트 로직 필요)
-        // post.update(request); // Entity에 해당 메서드 추가 필요
-        
+        // 0. 작성자 본인만 수정할 수 있습니다.
+        if (user == null || !post.getUser().getUserId().equals(user.getUserId())) {
+            throw new AccessDeniedException("본인 게시글만 수정할 수 있습니다.");
+        }
+
+        // 1. 글 내용 수정 (더티 체킹). 보내지 않은 값은 유지합니다.
+        FoodCategory category = null;
+        if (request.getCategoryId() != null) {
+            category = categoryRepository.findById(request.getCategoryId())
+                    .orElseThrow(() -> new IllegalArgumentException("해당 카테고리가 존재하지 않습니다. categoryId: " + request.getCategoryId()));
+        }
+        post.updateContent(category, request.getTitle(), request.getDescription(), request.getPriceTotal(),
+                request.getMeetPlaceText(), request.getStartdate(), request.getEnddate(),
+                request.getLat(), request.getLng());
+
         // 2. 이미지 교체 (기존 이미지 삭제 후 새 이미지 저장)
         if (files != null && !files.isEmpty()) {
             updatePostImages(files, postId, user);
