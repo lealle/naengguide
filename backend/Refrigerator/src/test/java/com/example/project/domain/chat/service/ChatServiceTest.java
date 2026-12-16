@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,29 @@ class ChatServiceTest {
 
         assertThat(response.getSenderId()).isEqualTo(7L);
         verify(chatMessageRepository).save(any());
+    }
+
+    @Test
+    void 방_멤버가_아니면_대화_이력을_볼_수_없다() {
+        when(chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(1L, 8L)).thenReturn(false);
+
+        assertThatThrownBy(() -> chatService.getMessages(1L, 8L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(chatMessageRepository, never()).findByRoomRoomIdOrderByCreatedAtAsc(any());
+    }
+
+    @Test
+    void 로그인하지_않으면_대화_이력을_볼_수_없다() {
+        assertThatThrownBy(() -> chatService.getMessages(1L, null))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(chatMessageRepository, never()).findByRoomRoomIdOrderByCreatedAtAsc(any());
+    }
+
+    @Test
+    void 방_멤버면_대화_이력을_본다() {
+        when(chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(1L, 7L)).thenReturn(true);
+        when(chatMessageRepository.findByRoomRoomIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
+
+        assertThat(chatService.getMessages(1L, 7L)).isEmpty();
     }
 }
