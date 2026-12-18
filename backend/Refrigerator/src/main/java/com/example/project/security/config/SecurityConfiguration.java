@@ -46,7 +46,6 @@ public class SecurityConfiguration {
             "/index.html", 
             "/login.html", 
             "/register.html",
-            "/api/receipt/**",
             "/css/**", 
             "/js/**",
             "/ws-stomp/**",      // 1. 웹소켓 엔드포인트 추가
@@ -85,6 +84,7 @@ public class SecurityConfiguration {
                                 .requestMatchers("/api/chat/**").authenticated()
                                 .requestMatchers("/api/group-buy/**").authenticated()
                                 .requestMatchers("/api/user/**").authenticated() // 유저 정보 관련 추가
+                                .requestMatchers("/api/receipt/**").authenticated() // 영수증 분석(Gemini 유료 호출)은 로그인 필수
 
                                 .requestMatchers("/api/**").permitAll() // 나머지 API 허용 (포괄 규칙은 구체 규칙 뒤)
                                 .anyRequest().authenticated() // 그 외 모든 요청은 인증 필요
