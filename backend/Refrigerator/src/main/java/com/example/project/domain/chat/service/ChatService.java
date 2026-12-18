@@ -151,7 +151,12 @@ public class ChatService {
      * 특정 채팅방의 과거 메시지 전체 조회
      */
     @Transactional(readOnly = true)
-    public List<ChatMessageResponse> getMessages(Long roomId) {
+    public List<ChatMessageResponse> getMessages(Long roomId, Long userId) {
+        // 0. 방 멤버만 대화 이력을 볼 수 있습니다 (다른 방 번호로 조회하는 IDOR 방지).
+        if (userId == null || !chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(roomId, userId)) {
+            throw new AccessDeniedException(ChatErrorCode.ACCESS_DENIED.getMessage());
+        }
+
         // 1. DB에서 해당 방의 메시지 리스트 조회
         List<ChatMessage> messages = chatMessageRepository.findByRoomRoomIdOrderByCreatedAtAsc(roomId);
 
