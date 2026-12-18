@@ -78,7 +78,6 @@ public class SecurityConfiguration {
                                 .requestMatchers(GET, "/api/recipes/**").permitAll()
                                 .requestMatchers(DELETE, "/api/recipes/*").hasAuthority("ADMIN")
                                 .requestMatchers(POST, "/api/recipes/*/image").hasAuthority("ADMIN")
-                                .requestMatchers("/api/ocr/**").permitAll()
 
                                 // ★ 중요: 채팅과 공구 관련 API는 반드시 인증(Token) 필요
                                 // 이렇게 설정해야 @AuthenticationPrincipal에 데이터가 정상적으로 들어옵니다.
