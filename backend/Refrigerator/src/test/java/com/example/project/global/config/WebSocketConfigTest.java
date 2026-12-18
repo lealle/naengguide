@@ -33,7 +33,8 @@ class WebSocketConfigTest {
     private final ChatRoomMemberRepository memberRepository = mock(ChatRoomMemberRepository.class);
 
     private ChannelInterceptor interceptor() {
-        WebSocketConfig config = new WebSocketConfig(jwtService, userDetailsService, memberRepository);
+        WebSocketConfig config = new WebSocketConfig(jwtService, userDetailsService, memberRepository,
+                new AllowedOrigins(List.of("http://localhost:*")));
         ExposedRegistration registration = new ExposedRegistration();
         config.configureClientInboundChannel(registration);
         return registration.interceptors().get(0);

@@ -38,6 +38,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final ChatRoomMemberRepository chatRoomMemberRepository;
+    private final AllowedOrigins allowedOrigins;
 
     /** 구독을 허용하는 유일한 경로: /sub/chat/room/{roomId} (숫자) */
     private static final Pattern CHAT_ROOM_TOPIC = Pattern.compile("^/sub/chat/room/([0-9]+)$");
@@ -45,9 +46,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Flutter에서 연결할 엔드포인트: ws://서버주소:8080/ws-stomp
+        // 허용 출처는 HTTP CORS 와 같은 app.cors.allowed-origins.
+        // 네이티브 앱(Flutter 모바일)은 Origin 헤더를 보내지 않아 이 검사와 무관하다(Origin 이 없으면 통과).
         registry.addEndpoint("/ws-stomp")
-                .setAllowedOriginPatterns("*"); // 테스트를 위해 모든 오리진 허용
-        // 보안상 특정 도메인만 허용해야 하지만, 개발 중에는 Flutter 앱이나 웹에서 자유롭게 접근할 수 있도록 모든 경로를 허용하는 설정입니다.
+                .setAllowedOriginPatterns(allowedOrigins.asArray());
     }
 
     @Override
