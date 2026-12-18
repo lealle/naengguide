@@ -1,7 +1,11 @@
 package com.example.project.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -17,6 +21,7 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
+import com.example.project.domain.chat.repository.ChatRoomMemberRepository;
 import com.example.project.member.domain.Users;
 import com.example.project.security.config.JwtService;
 
@@ -25,9 +30,11 @@ class WebSocketConfigTest {
 
     private final JwtService jwtService = mock(JwtService.class);
     private final UserDetailsService userDetailsService = mock(UserDetailsService.class);
+    private final ChatRoomMemberRepository memberRepository = mock(ChatRoomMemberRepository.class);
 
     private ChannelInterceptor interceptor() {
-        WebSocketConfig config = new WebSocketConfig(jwtService, userDetailsService);
+        WebSocketConfig config = new WebSocketConfig(jwtService, userDetailsService, memberRepository,
+                new AllowedOrigins(List.of("http://localhost:*")));
         ExposedRegistration registration = new ExposedRegistration();
         config.configureClientInboundChannel(registration);
         return registration.interceptors().get(0);
@@ -76,5 +83,54 @@ class WebSocketConfigTest {
         }
         Message<?> out = interceptor().preSend(connect(null), mock(MessageChannel.class));
         assertThat(StompHeaderAccessor.wrap(out).getUser()).isNull();
+    }
+
+    // ---------- SUBSCRIBE: 방 멤버만 구독 ----------
+
+    private Message<?> subscribe(String destination, Users user) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        accessor.setDestination(destination);
+        accessor.setSubscriptionId("sub-0");
+        if (user != null) {
+            accessor.setUser(new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+        }
+        accessor.setLeaveMutable(true);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
+
+    @Test
+    void 방_멤버는_구독할_수_있다() {
+        Users me = Users.builder().userId(7L).build();
+        when(memberRepository.existsByRoomRoomIdAndUserUserId(1L, 7L)).thenReturn(true);
+
+        Message<?> out = interceptor().preSend(subscribe("/sub/chat/room/1", me), mock(MessageChannel.class));
+
+        assertThat(out).isNotNull();
+    }
+
+    @Test
+    void 방_멤버가_아니면_구독을_거부한다() {
+        Users other = Users.builder().userId(8L).build();
+        when(memberRepository.existsByRoomRoomIdAndUserUserId(1L, 8L)).thenReturn(false);
+
+        assertThatThrownBy(() -> interceptor().preSend(subscribe("/sub/chat/room/1", other), mock(MessageChannel.class)))
+                .isInstanceOf(org.springframework.messaging.MessagingException.class);
+    }
+
+    @Test
+    void 비로그인_구독은_거부하고_DB를_조회하지_않는다() {
+        assertThatThrownBy(() -> interceptor().preSend(subscribe("/sub/chat/room/1", null), mock(MessageChannel.class)))
+                .isInstanceOf(org.springframework.messaging.MessagingException.class);
+        verify(memberRepository, never()).existsByRoomRoomIdAndUserUserId(anyLong(), anyLong());
+    }
+
+    @Test
+    void 채팅방이_아닌_구독_경로와_잘못된_방번호는_거부한다() {
+        Users me = Users.builder().userId(7L).build();
+        for (String dest : List.of("/sub/other", "/sub/chat/room/abc", "/sub/chat/room/1/extra")) {
+            assertThatThrownBy(() -> interceptor().preSend(subscribe(dest, me), mock(MessageChannel.class)))
+                    .as(dest)
+                    .isInstanceOf(org.springframework.messaging.MessagingException.class);
+        }
     }
 }
