@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j; // 로그용 (선택사항)
 
 @Component
 @RequiredArgsConstructor
-@Slf4j // 로그를 찍고 싶다면 추가, 아니면 System.out.println 사용
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtService jwtService;
@@ -89,7 +89,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // 토큰이 만료되었거나(ExpiredJwtException) 형식이 잘못된 경우(MalformedJwtException)
         // 에러를 던지지 않고 로그만 남기고 넘어갑니다.
         // 결과적으로 SecurityContext가 비어있으므로 "익명 사용자"로 처리되어 permitAll 페이지에 접속 가능해집니다.
-        System.out.println("⚠️ JWT 오류 발생 (비회원 처리): " + e.getMessage());
+        log.debug("JWT 검증 실패, 익명으로 처리: {}", e.getClass().getSimpleName());
     }
     
     // 5. 다음 필터로 진행 (필수)

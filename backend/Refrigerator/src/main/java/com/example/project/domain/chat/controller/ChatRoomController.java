@@ -1,5 +1,7 @@
 package com.example.project.domain.chat.controller;
 
+import lombok.extern.slf4j.Slf4j;
+
 
 import java.util.List;
 
@@ -25,6 +27,7 @@ import com.example.project.member.domain.Users;
 
 import lombok.RequiredArgsConstructor;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/chat")
 @RequiredArgsConstructor
@@ -41,8 +44,7 @@ public class ChatRoomController {
             @PathVariable("targetId") Long targetId) { // @RequestBody 대신 @PathVariable 사용
         
         // 로그를 찍어 실제 값이 들어오는지 확인해보세요
-        System.out.println("로그인 유저 ID: " + userDetails.getUserId());
-        System.out.println("상대방 ID (PathVariable): " + targetId);
+        log.debug("개인 채팅방 생성 요청 userId={} targetId={}", userDetails.getUserId(), targetId);
         
         Long roomId = this.chatRoomService.createPersonalChatRoom(userDetails.getUserId(), targetId);
         return ResponseEntity.ok(roomId);

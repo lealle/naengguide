@@ -1,5 +1,7 @@
 package com.example.project.domain.fridge.service;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.example.project.domain.fridge.domain.FridgeItem;
 import com.example.project.domain.fridge.dto.RecommendResponse;
 import com.example.project.domain.fridge.repository.FridgeItemRepository;
@@ -14,6 +16,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RecommendService {
@@ -43,24 +46,24 @@ public class RecommendService {
         
         String prompt = buildPrompt(fridgePayload, pantryNames);
         String aiText = geminiClient.generateText(prompt);
-        System.out.println("AI 응답 원문: {}" + aiText); // 👈 AI가 실제로 보낸 텍스트 확인
+        log.debug("레시피 추천 AI 응답 길이={}", aiText == null ? 0 : aiText.length());
         
         RecommendResponse parsed = parseToResponse(userId, aiText);
 
         if (!isValid(parsed, fridgeItems, allowed)) {
         	
         	
-        	System.out.println("1차 검증 실패 프롬프트 생성 중..."); // 👈 AI가 실제로 보낸 텍스트 확인
+        	log.debug("레시피 추천 1차 검증 실패, 재요청");
             
             String retryPrompt = buildRetryPrompt(fridgePayload, pantryNames, parsed);
 
             String retryText = geminiClient.generateText(retryPrompt);
 
-        	System.out.println("2차 검증 실패 프롬프트 생성 중..."+ retryText); // 👈 AI가 실제로 보낸 텍스트 확인
+        	log.debug("레시피 추천 2차 검증 실패, 재요청");
 
             parsed = parseToResponse(userId, retryText);
 
-        	System.out.println("3차 검증 실패 프롬프트 생성 중..."+parsed); // 👈 AI가 실제로 보낸 텍스트 확인
+        	log.debug("레시피 추천 3차 검증 실패");
 
             if (!isValid(parsed, fridgeItems, allowed)) {
                 throw new RuntimeException("AI 추천이 규칙을 위반했습니다. (허용 재료 외 사용/형식 오류)");
@@ -238,7 +241,7 @@ public class RecommendService {
                 .anyMatch(ing -> fridgeNames.stream().anyMatch(fn -> ing.contains(fn)));
             
             if (!usesAtLeastOneFridgeItem) {
-            	System.out.println("검증 실패: [{}]에 냉장고 재료가 하나도 없음"+ r.title());
+            	log.debug("검증 실패: [{}]에 냉장고 재료가 하나도 없음", r.title());
                 return false;
             }
 
@@ -248,7 +251,7 @@ public class RecommendService {
                 boolean isAllowed = allowed.stream().anyMatch(a -> ing.contains(a));
                 
                 if (!isAllowed) {
-                    System.out.println("검증 실패: 목록 외 재료 발견 -> [{}]"+ ing);
+                    log.debug("검증 실패: 목록 외 재료 발견 -> [{}]", ing);
                     return false;
                 }
             }
