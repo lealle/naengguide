@@ -46,7 +46,6 @@ public class SecurityConfiguration {
             "/index.html", 
             "/login.html", 
             "/register.html",
-            "/api/recipes/**",
             "/api/receipt/**",
             "/css/**", 
             "/js/**",
@@ -73,6 +72,12 @@ public class SecurityConfiguration {
                                 .requestMatchers(GET, "/api/neighborhoods/**").permitAll() // 지역검색 허용
                                 .requestMatchers("/ws-stomp/**").permitAll() // 웹소켓 핸드쉐이크 허용
                                 .requestMatchers(GET, "/api/route/**").permitAll()
+                                // 레시피: 조회는 공개, 삭제·이미지 교체는 관리자만.
+                                // Recipe 엔티티에 작성자 필드가 없어 "작성자 본인" 기준을 둘 수 없음 → 관리용 기능으로 봄.
+                                // 권한 문자열은 Users.getAuthorities() 가 Role 이름 그대로("ADMIN")라 hasRole 이 아닌 hasAuthority.
+                                .requestMatchers(GET, "/api/recipes/**").permitAll()
+                                .requestMatchers(DELETE, "/api/recipes/*").hasAuthority("ADMIN")
+                                .requestMatchers(POST, "/api/recipes/*/image").hasAuthority("ADMIN")
                                 .requestMatchers("/api/ocr/**").permitAll()
 
                                 // ★ 중요: 채팅과 공구 관련 API는 반드시 인증(Token) 필요
