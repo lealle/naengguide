@@ -3,6 +3,7 @@ package com.example.project.global.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -17,6 +18,12 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
+import java.security.Principal;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.example.project.domain.chat.repository.ChatRoomMemberRepository;
+import com.example.project.member.domain.Users;
 import com.example.project.security.config.JwtService;
 
 import lombok.RequiredArgsConstructor;
@@ -30,6 +37,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final ChatRoomMemberRepository chatRoomMemberRepository;
+
+    /** 구독을 허용하는 유일한 경로: /sub/chat/room/{roomId} (숫자) */
+    private static final Pattern CHAT_ROOM_TOPIC = Pattern.compile("^/sub/chat/room/([0-9]+)$");
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
@@ -80,6 +91,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     }
                 }
 
+                // SUBSCRIBE 는 방 멤버만. 다른 구독 경로는 모두 거부합니다(기본 거부).
+                if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                    authorizeSubscribe(accessor.getDestination(), accessor.getUser());
+                }
+
                 // 채팅 본문(payload)은 개인정보라 로그에 남기지 않습니다.
                 if (accessor != null && log.isDebugEnabled()) {
                     log.debug("STOMP {} {}", accessor.getCommand(), accessor.getDestination());
@@ -87,5 +103,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 return message;
             }
         });
+    }
+
+    private void authorizeSubscribe(String destination, Principal principal) {
+        Matcher m = (destination == null) ? null : CHAT_ROOM_TOPIC.matcher(destination);
+        if (m == null || !m.matches()) {
+            throw new MessageDeliveryException("구독할 수 없는 경로입니다.");
+        }
+        if (!(principal instanceof UsernamePasswordAuthenticationToken token)
+                || !(token.getPrincipal() instanceof Users user)) {
+            throw new MessageDeliveryException("인증된 사용자만 구독할 수 있습니다.");
+        }
+        Long roomId = Long.valueOf(m.group(1));
+        if (!chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(roomId, user.getUserId())) {
+            throw new MessageDeliveryException("채팅방 참여자만 구독할 수 있습니다.");
+        }
     }
 }
