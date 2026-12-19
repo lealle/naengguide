@@ -8,6 +8,7 @@ import 'package:honbop_mate/core/services/api_service.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/service/auth_api_client.dart';
 import 'package:honbop_mate/login/service/google_auth_service.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class ChatRoomBinding extends Bindings {
   @override
@@ -18,7 +19,7 @@ class ChatRoomBinding extends Bindings {
       permanent: true,
     ); // GetX패키지의 의존성 주입(인스턴스 생성 후 메모리에 올림) 메서드. 매번 GetStorage()를 새로 생성할 필요 없이, 메모리에 딱 하나 올라가 있는 '싱글톤(Singleton)' 객체를 공유해서 쓰기 위함
     Get.put(
-      Dio(BaseOptions(baseUrl: 'http://10.0.2.2:8080/')),
+      Dio(BaseOptions(baseUrl: '${AppConfig.serverUrl}/')),
       permanent: true,
     );
 

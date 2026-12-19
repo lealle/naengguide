@@ -7,6 +7,7 @@ import 'package:honbop_mate/chatting/service/chat_service.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/service/auth_service.dart';
 import 'package:stomp_dart_client/stomp_dart_client.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class ChatController extends GetxController {
   // ✅ AuthService를 찾아옵니다.
@@ -28,8 +29,8 @@ class ChatController extends GetxController {
 
   StompClient? stompClient;
 
-  final String baseUrl = "http://10.0.2.2:8080/api/chat";
-  final String wsUrl = "ws://10.0.2.2:8080/ws-stomp";
+  final String baseUrl = "${AppConfig.apiBaseUrl}/chat";
+  final String wsUrl = AppConfig.wsUrl;
 
   @override
   void onInit() {

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:get/get.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:stomp_dart_client/stomp_dart_client.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class ChatStompService extends GetxService {
   // GetxService 상속 추천
@@ -21,7 +22,7 @@ class ChatStompService extends GetxService {
     }
 
     final token = Get.find<TokenService>().getAccessToken();
-    final String targetUrl = 'ws://10.0.2.2:8080/ws-stomp';
+    final String targetUrl = AppConfig.wsUrl;
 
     print("📡 [소켓 시도] 주소: $targetUrl");
 

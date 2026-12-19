@@ -8,6 +8,7 @@ import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/service/auth_api_client.dart';
 import 'package:honbop_mate/login/service/google_auth_service.dart';
 import 'package:honbop_mate/setting/controller/profile_controller.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class ProfileBinding extends Bindings {
   @override
@@ -21,7 +22,7 @@ class ProfileBinding extends Bindings {
 
     // 기본 서비스들 (Dio, TokenService 등)을 다시 한번 확인하며 등록
     Get.put(
-      Dio(BaseOptions(baseUrl: 'http://10.0.2.2:8080/api')),
+      Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
       permanent: true,
     );
     Get.put<GoogleAuthService>(GoogleAuthService(), permanent: true);
