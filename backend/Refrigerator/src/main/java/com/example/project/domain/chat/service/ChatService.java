@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,6 +94,11 @@ public class ChatService {
     public ChatMessageResponse saveMessage(ChatMessageRequest request) {
         ChatRoom room = chatRoomRepository.findById(request.getRoomId()).orElseThrow();
         Users sender = usersRepository.findByUserId(request.getSenderId()).orElseThrow();
+
+        // 방 멤버가 아닌 사용자는 메시지를 남길 수 없습니다.
+        if (!chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(room.getRoomId(), sender.getUserId())) {
+            throw new AccessDeniedException("채팅방 참여자가 아닙니다.");
+        }
 
         ChatMessage message = ChatMessage.builder()
                 .room(room)
