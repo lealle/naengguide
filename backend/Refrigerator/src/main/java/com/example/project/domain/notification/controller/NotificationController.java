@@ -27,7 +27,7 @@ public class NotificationController {
      */
     @GetMapping
     public ResponseEntity<?> getMyNotifications(@AuthenticationPrincipal Users user) {
-        // 로그인 principal 은 Users 입니다(ApplicationConfig.userDetailsService). CustomUserDetails 로 받으면 항상 null.
+        // 로그인 principal 은 Users 입니다(ApplicationConfig.userDetailsService).
         return ResponseEntity.ok(notificationService.getNotifications(requireUserId(user)));
     }
 

@@ -33,7 +33,6 @@ public class SecurityConfiguration {
     private static final String[] WHITE_LIST_URL = {
             "/api/v1/auth/**",   // 가입·로그인·토큰 재발급·로그아웃
             "/api/auth/**",      // 구글 로그인, 이메일 인증
-            "/api/test",
             "/v2/api-docs",
             "/v3/api-docs",
             "/v3/api-docs/**",
@@ -51,8 +50,6 @@ public class SecurityConfiguration {
             "/css/**",
             "/js/**",
             "/ws-stomp/**",      // 웹소켓 핸드셰이크. CONNECT 인증·구독 멤버 확인은 WebSocketConfig 인터셉터 담당
-            "/pub/**",
-            "/sub/**"
     };
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
@@ -70,7 +67,6 @@ public class SecurityConfiguration {
                                 .requestMatchers(WHITE_LIST_URL).permitAll() // 화이트리스트 허용
                                 .requestMatchers(GET, "/api/user/check-nickname").permitAll() // 가입 화면 닉네임 중복체크
                                 .requestMatchers(GET, "/api/neighborhoods/**").permitAll() // 가입 화면 지역검색
-                                .requestMatchers(GET, "/api/route/**").permitAll()
                                 // 레시피: 조회는 공개, 삭제·이미지 교체는 관리자만.
                                 // Recipe 엔티티에 작성자 필드가 없어 "작성자 본인" 기준을 둘 수 없음 → 관리용 기능으로 봄.
                                 // 권한 문자열은 Users.getAuthorities() 가 Role 이름 그대로("ADMIN")라 hasRole 이 아닌 hasAuthority.

@@ -1,10 +1,7 @@
 package com.example.project.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import org.junit.jupiter.api.Test;
@@ -42,16 +39,12 @@ class OcrEndpointRemovedTest {
 
     @Test
     void 비로그인_ocr_요청은_성공하지_않고_ocr_클라이언트를_부르지_않는다() throws Exception {
-        when(ocrClient.getTextOnly(any())).thenReturn("text");
-        when(ocrClient.getAllData(any())).thenReturn("{}");
 
         int text = mvc.perform(multipart("/api/ocr/text").file(image())).andReturn().getResponse().getStatus();
         int all = mvc.perform(multipart("/api/ocr/all").file(image())).andReturn().getResponse().getStatus();
 
-        System.err.println("[OcrEndpointRemovedTest] status text=" + text + " all=" + all);
         assertThat(text).isNotEqualTo(200);
         assertThat(all).isNotEqualTo(200);
-        verify(ocrClient, never()).getTextOnly(any());
-        verify(ocrClient, never()).getAllData(any());
+        verifyNoInteractions(ocrClient);
     }
 }

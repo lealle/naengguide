@@ -71,7 +71,7 @@ class ReceiptRateLimitTest {
         verify(receiptService, times(5)).processReceiptImage(any(), eq(100L));
         assertThat(statuses).containsEntry(200, 5).containsEntry(429, 95);
         assertThat(last.getResponse().getHeader("Retry-After")).isNotBlank();
-        assertThat(last.getResponse().getContentAsString()).contains("TOO_MANY_REQUESTS");
+        assertThat(last.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("TOO_MANY_REQUESTS", "\"success\":false", "잠시 후 다시 시도해 주세요");
     }
 
     @Test

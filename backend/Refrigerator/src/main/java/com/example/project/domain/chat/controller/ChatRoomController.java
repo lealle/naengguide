@@ -22,7 +22,6 @@ import com.example.project.domain.chat.dto.ChatHistoryResponse;
 import com.example.project.domain.chat.dto.ChatRoomResponse;
 import com.example.project.domain.chat.service.ChatRoomService;
 import com.example.project.domain.chat.service.ChatService;
-import com.example.project.member.domain.CustomUserDetails;
 import com.example.project.member.domain.Users;
 
 import lombok.RequiredArgsConstructor;
