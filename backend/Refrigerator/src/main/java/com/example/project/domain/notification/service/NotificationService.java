@@ -3,6 +3,7 @@ package com.example.project.domain.notification.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,9 +71,17 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAsRead(Long notificationId) {
+    public void markAsRead(Long notificationId, Long userId) {
+        if (userId == null) {
+            throw new AccessDeniedException("로그인이 필요합니다.");
+        }
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new IllegalArgumentException("알림을 찾을 수 없습니다."));
+
+        // 본인 알림만 읽음 처리할 수 있습니다.
+        if (!notification.getUser().getUserId().equals(userId)) {
+            throw new AccessDeniedException("본인 알림만 읽음 처리할 수 있습니다.");
+        }
         
         notification.updateReadAt(LocalDateTime.now()); // 엔티티에 메서드 추가 필요
     }
