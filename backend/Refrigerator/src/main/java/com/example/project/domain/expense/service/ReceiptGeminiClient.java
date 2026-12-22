@@ -1,5 +1,7 @@
 package com.example.project.domain.expense.service;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -18,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ReceiptGeminiClient {
@@ -37,16 +40,17 @@ public class ReceiptGeminiClient {
 
     public ReceiptAnalysisResponse analyzeReceiptImage(MultipartFile file) {
         try {
-            System.out.println("\n[DEBUG] 1단계: OCR 텍스트 추출 시작...");
+            log.debug("영수증 분석 1단계: OCR 텍스트 추출");
             String extractedText = ocrClient.getTextOnly(file);
-            System.out.println("[DEBUG] OCR 결과 데이터: " + extractedText);
+            // 영수증 원문(구매 내역·카드 정보 등)은 로그에 남기지 않고 길이만 남긴다.
+            log.debug("OCR 결과 길이={}", extractedText == null ? 0 : extractedText.length());
 
             if (extractedText == null || extractedText.trim().isEmpty() || extractedText.startsWith("Error:")) {
-                System.out.println("[ERROR] OCR 추출 실패 혹은 에러 발생: " + extractedText);
+                log.warn("OCR 추출 실패(결과 길이={})", extractedText == null ? 0 : extractedText.length());
                 throw new RuntimeException("OCR 결과가 유효하지 않음");
             }
 
-            System.out.println("[DEBUG] 2단계: Gemini 요청 바디 구성 중...");
+            log.debug("영수증 분석 2단계: Gemini 요청 구성");
             String url = String.format("%s/v1beta/models/%s:generateContent?key=%s", baseUrl, model, apiKey);
          // 1. 현재 날짜와 시간 가져오기
             String today = LocalDate.now().toString(); // "2026-01-28"
@@ -87,44 +91,42 @@ public class ReceiptGeminiClient {
                 )
             );
 
-            System.out.println("[DEBUG] 3단계: Gemini API 호출 시도... (Model: " + model + ")");
+            log.debug("영수증 분석 3단계: Gemini 호출 model={}", model);
             String responseStr = restTemplate.postForObject(url, requestBody, String.class);
-            System.out.println("[DEBUG] Gemini API 호출 성공!");
+            log.debug("Gemini 호출 성공");
 
             return parseGeminiResponse(responseStr);
 
         } catch (Exception e) {
-            System.out.println("\n[!!! FATAL ERROR !!!] 처리 중 예외 발생:");
-            e.printStackTrace(); // 콘솔에 상세 에러 스택을 빨간색으로 다 찍습니다.
+            log.error("영수증 분석 실패: {}", e.getClass().getSimpleName(), e);
             throw new RuntimeException("Gemini 분석 로직 실패", e);
         }
     }
 
     private ReceiptAnalysisResponse parseGeminiResponse(String responseStr) {
         try {
-            System.out.println("[DEBUG] 4단계: 응답 JSON 파싱 시도...");
+            log.debug("영수증 분석 4단계: 응답 JSON 파싱");
             JsonNode root = objectMapper.readTree(responseStr);
             String jsonText = root.path("candidates").get(0)
                                   .path("content")
                                   .path("parts").get(0)
                                   .path("text").asText().trim();
             
-            System.out.println("[DEBUG] AI 응답 텍스트: " + jsonText);
+            log.debug("AI 응답 길이={}", jsonText == null ? 0 : jsonText.length());
             
             // 마크다운 제거 (```json 또는 ``` 제거)
             if (jsonText.startsWith("```")) {
                 jsonText = jsonText.replaceAll("(?s)```(?:json)?\\n?(.*?)\\n?```", "$1");
-                System.out.println("[DEBUG] 마크다운 제거 후 JSON: " + jsonText);
+                log.debug("마크다운 제거 후 길이={}", jsonText.length());
             }
             
             ReceiptAnalysisResponse result = objectMapper.readValue(jsonText, ReceiptAnalysisResponse.class);
-            System.out.println("[DEBUG] DTO 매핑 완료! 상점명: " + result.getStoreName());
+            log.debug("영수증 DTO 매핑 완료");
             
             return result;
         } catch (Exception e) {
-            System.out.println("[ERROR] JSON 파싱 중 에러 발생! 원본 데이터 응답값 확인 필요.");
-            System.out.println("[ERROR] 원본 응답: " + responseStr);
-            e.printStackTrace();
+            // 원본 응답에는 영수증 내용이 들어 있어 길이만 남긴다.
+            log.error("Gemini 응답 JSON 파싱 실패(응답 길이={})", responseStr == null ? 0 : responseStr.length(), e);
             throw new RuntimeException("JSON 파싱 에러", e);
         }
     }

@@ -1,5 +1,7 @@
 package com.example.project.domain.expense.service;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 // 1. 자바 표준 라이브러리 (날짜, 리스트 관련)
@@ -35,6 +37,7 @@ import com.example.project.member.repository.UsersRepository;
 // 5. Lombok (생성자 주입 자동화)
 import lombok.RequiredArgsConstructor;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReceiptService {
@@ -53,7 +56,7 @@ public class ReceiptService {
 
         // 1. Gemini API 호출
         ReceiptAnalysisResponse analysis = receiptGeminiClient.analyzeReceiptImage(file);
-        System.out.println("[DEBUG] 서비스 단계 진입 - 분석 결과 수신 완료");
+        log.debug("영수증 분석 결과 수신");
 
         // 2. 날짜 파싱 안전장치 (T가 없는 경우 대비)
         String purchasedAtStr = analysis.getPurchasedAt().replace(" ", "T");
@@ -61,7 +64,7 @@ public class ReceiptService {
         try {
             purchasedAt = LocalDateTime.parse(purchasedAtStr);
         } catch (Exception e) {
-            System.out.println("[WARN] 날짜 파싱 실패, 현재 시간으로 대체합니다: " + analysis.getPurchasedAt());
+            log.warn("영수증 날짜 파싱 실패, 현재 시간으로 대체: {}", analysis.getPurchasedAt());
             purchasedAt = LocalDateTime.now();
         }
 
@@ -109,7 +112,7 @@ public class ReceiptService {
         }
         
         
-        System.out.println("[DEBUG] 최종 DB 저장 직전: " + analysis.getStoreName());
+        log.debug("영수증 지출 저장 userId={}", userId);
         return expenseRepository.save(expense).getExpenseId();
     }
     

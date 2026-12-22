@@ -1,5 +1,7 @@
 package com.example.project.global.config;
 
+import lombok.extern.slf4j.Slf4j;
+
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -9,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import java.io.IOException;
 import java.io.InputStream;
 
+@Slf4j
 @Configuration
 public class FirebaseConfig {
 
@@ -26,7 +29,7 @@ public class FirebaseConfig {
                 FirebaseApp.initializeApp(options);
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            log.error("Firebase 초기화 실패(키 파일 확인 필요)", e);
         }
     }
 }
