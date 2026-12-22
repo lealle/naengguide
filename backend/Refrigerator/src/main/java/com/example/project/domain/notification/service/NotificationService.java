@@ -1,5 +1,7 @@
 package com.example.project.domain.notification.service;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -17,6 +19,7 @@ import com.google.firebase.messaging.Message;
 // Firebase Notification import는 삭제합니다. (전체 경로를 직접 쓸 것이기 때문)
 
 import lombok.RequiredArgsConstructor;
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -56,7 +59,7 @@ public class NotificationService {
             try {
                 FirebaseMessaging.getInstance().sendAsync(message); // 비동기 발송 추천
             } catch (Exception e) {
-                e.printStackTrace();
+                log.warn("FCM 발송 실패 userId={}", user.getUserId(), e);
             }
         }
     }

@@ -3,6 +3,7 @@ package com.example.project.global.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -17,6 +18,12 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
+import java.security.Principal;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.example.project.domain.chat.repository.ChatRoomMemberRepository;
+import com.example.project.member.domain.Users;
 import com.example.project.security.config.JwtService;
 
 import lombok.RequiredArgsConstructor;
@@ -30,13 +37,19 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final ChatRoomMemberRepository chatRoomMemberRepository;
+    private final AllowedOrigins allowedOrigins;
+
+    /** 구독을 허용하는 유일한 경로: /sub/chat/room/{roomId} (숫자) */
+    private static final Pattern CHAT_ROOM_TOPIC = Pattern.compile("^/sub/chat/room/([0-9]+)$");
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Flutter에서 연결할 엔드포인트: ws://서버주소:8080/ws-stomp
+        // 허용 출처는 HTTP CORS 와 같은 app.cors.allowed-origins.
+        // 네이티브 앱(Flutter 모바일)은 Origin 헤더를 보내지 않아 이 검사와 무관하다(Origin 이 없으면 통과).
         registry.addEndpoint("/ws-stomp")
-                .setAllowedOriginPatterns("*"); // 테스트를 위해 모든 오리진 허용
-        // 보안상 특정 도메인만 허용해야 하지만, 개발 중에는 Flutter 앱이나 웹에서 자유롭게 접근할 수 있도록 모든 경로를 허용하는 설정입니다.
+                .setAllowedOriginPatterns(allowedOrigins.asArray());
     }
 
     @Override
@@ -80,6 +93,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     }
                 }
 
+                // SUBSCRIBE 는 방 멤버만. 다른 구독 경로는 모두 거부합니다(기본 거부).
+                if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                    authorizeSubscribe(accessor.getDestination(), accessor.getUser());
+                }
+
                 // 채팅 본문(payload)은 개인정보라 로그에 남기지 않습니다.
                 if (accessor != null && log.isDebugEnabled()) {
                     log.debug("STOMP {} {}", accessor.getCommand(), accessor.getDestination());
@@ -87,5 +105,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 return message;
             }
         });
+    }
+
+    private void authorizeSubscribe(String destination, Principal principal) {
+        Matcher m = (destination == null) ? null : CHAT_ROOM_TOPIC.matcher(destination);
+        if (m == null || !m.matches()) {
+            throw new MessageDeliveryException("구독할 수 없는 경로입니다.");
+        }
+        if (!(principal instanceof UsernamePasswordAuthenticationToken token)
+                || !(token.getPrincipal() instanceof Users user)) {
+            throw new MessageDeliveryException("인증된 사용자만 구독할 수 있습니다.");
+        }
+        Long roomId = Long.valueOf(m.group(1));
+        if (!chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(roomId, user.getUserId())) {
+            throw new MessageDeliveryException("채팅방 참여자만 구독할 수 있습니다.");
+        }
     }
 }
