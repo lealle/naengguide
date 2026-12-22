@@ -60,15 +60,16 @@ public class GroupBuyPostController {
             @RequestParam("postDto") String postDtoJson,
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             @AuthenticationPrincipal Users userDetails) {
+        // JSON 파싱 실패만 400 으로 바꿉니다. 권한 오류(403) 등 서비스 예외는 그대로 전달합니다.
+        GroupBuyPostCreateRequest request;
         try {
-            // JSON 문자열을 DTO로 파싱
-            GroupBuyPostCreateRequest request = objectMapper.readValue(postDtoJson, GroupBuyPostCreateRequest.class);
-            groupBuyPostService.updatePostWithImages(postId, request, files, userDetails);
-            return ResponseEntity.ok("게시글 수정 완료");
+            request = objectMapper.readValue(postDtoJson, GroupBuyPostCreateRequest.class);
         } catch (Exception e) {
             log.error("postDto JSON 파싱 실패: {}", postDtoJson, e);
             throw new IllegalArgumentException("postDto JSON 형식이 올바르지 않습니다: " + e.getMessage());
         }
+        groupBuyPostService.updatePostWithImages(postId, request, files, userDetails);
+        return ResponseEntity.ok("게시글 수정 완료");
     }
 
     
