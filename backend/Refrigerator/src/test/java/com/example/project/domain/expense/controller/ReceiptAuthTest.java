@@ -43,8 +43,9 @@ class ReceiptAuthTest {
     }
 
     @Test
-    void 비로그인_영수증_업로드는_403이고_서비스와_gemini를_부르지_않는다() throws Exception {
-        mvc.perform(multipart("/api/receipt/upload").file(image())).andExpect(status().isForbidden());
+    void 비로그인_영수증_업로드는_401이고_서비스와_gemini를_부르지_않는다() throws Exception {
+        // W5: 비로그인은 401 (기존 403)
+        mvc.perform(multipart("/api/receipt/upload").file(image())).andExpect(status().isUnauthorized());
 
         verify(receiptService, never()).processReceiptImage(any(), any());
         verify(receiptGeminiClient, never()).analyzeReceiptImage(any());

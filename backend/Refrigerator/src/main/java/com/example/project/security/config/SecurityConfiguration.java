@@ -4,7 +4,6 @@ package com.example.project.security.config;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
-import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
 
 import org.springframework.context.annotation.Bean;
@@ -18,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
+import org.springframework.web.cors.CorsUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,10 +27,12 @@ import lombok.RequiredArgsConstructor;
 @EnableMethodSecurity
 public class SecurityConfiguration {
 
-	// 인증 없이 접근 가능한 URL 목록
+	// 인증 없이 접근 가능한 URL 목록 (모든 메서드).
+	// 기본은 "인증 필요"이고, 여기에 적힌 것만 공개한다. 새 API 는 따로 열지 않으면 보호된다.
+	// 사용자 데이터를 다루는 경로(냉장고·공구·채팅 등)는 컨트롤러가 @AuthenticationPrincipal 을 쓰므로 여기 두지 않는다.
     private static final String[] WHITE_LIST_URL = {
-            "/api/v1/auth/**",
-            "/api/auth/**",
+            "/api/v1/auth/**",   // 가입·로그인·토큰 재발급·로그아웃
+            "/api/auth/**",      // 구글 로그인, 이메일 인증
             "/api/test",
             "/v2/api-docs",
             "/v3/api-docs",
@@ -42,20 +44,15 @@ public class SecurityConfiguration {
             "/swagger-ui/**",
             "/webjars/**",
             "/swagger-ui.html",
-            "/", 
-            "/index.html", 
-            "/login.html", 
+            "/",
+            "/index.html",
+            "/login.html",
             "/register.html",
-            "/css/**", 
+            "/css/**",
             "/js/**",
-            "/ws-stomp/**",      // 1. 웹소켓 엔드포인트 추가
-            "/pub/**",           // 2. 메시지 발행 경로 추가 (컨트롤러 입구)
-            "/sub/**" ,
-            "/api/fridge/items/**",
-            "/api/fridge/ingredients/resolve",
-            "/api/fridge/ingredients",
-            "/api/chat/room/group-buy",
-            "/api/group-buy"
+            "/ws-stomp/**",      // 웹소켓 핸드셰이크. CONNECT 인증·구독 멤버 확인은 WebSocketConfig 인터셉터 담당
+            "/pub/**",
+            "/sub/**"
     };
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
@@ -66,10 +63,13 @@ public class SecurityConfiguration {
         http
                 .csrf(AbstractHttpConfigurer::disable) // REST API이므로 CSRF 비활성화
                 .authorizeHttpRequests(req ->
-                        req.requestMatchers(WHITE_LIST_URL).permitAll() // 화이트리스트 허용
-                                .requestMatchers(GET, "/api/user/check-nickname").permitAll() // 중복체크 허용
-                                .requestMatchers(GET, "/api/neighborhoods/**").permitAll() // 지역검색 허용
-                                .requestMatchers("/ws-stomp/**").permitAll() // 웹소켓 핸드쉐이크 허용
+                        // CORS 사전 요청(OPTIONS + Origin + Access-Control-Request-Method)은 토큰을 싣지 않는다.
+                        // 보안 단계는 통과시키고, 출처 허용 여부는 MVC CORS 설정(WebConfig)이 판단한다.
+                        req.requestMatchers(CorsUtils::isPreFlightRequest).permitAll()
+                                .requestMatchers("/api/v1/auth/admin/**").hasAuthority("ADMIN")
+                                .requestMatchers(WHITE_LIST_URL).permitAll() // 화이트리스트 허용
+                                .requestMatchers(GET, "/api/user/check-nickname").permitAll() // 가입 화면 닉네임 중복체크
+                                .requestMatchers(GET, "/api/neighborhoods/**").permitAll() // 가입 화면 지역검색
                                 .requestMatchers(GET, "/api/route/**").permitAll()
                                 // 레시피: 조회는 공개, 삭제·이미지 교체는 관리자만.
                                 // Recipe 엔티티에 작성자 필드가 없어 "작성자 본인" 기준을 둘 수 없음 → 관리용 기능으로 봄.
@@ -78,17 +78,13 @@ public class SecurityConfiguration {
                                 .requestMatchers(DELETE, "/api/recipes/*").hasAuthority("ADMIN")
                                 .requestMatchers(POST, "/api/recipes/*/image").hasAuthority("ADMIN")
 
-                                // ★ 중요: 채팅과 공구 관련 API는 반드시 인증(Token) 필요
-                                // 이렇게 설정해야 @AuthenticationPrincipal에 데이터가 정상적으로 들어옵니다.
-                                // 규칙은 위에서부터 첫 매칭이 적용되므로, 아래 "/api/**" permitAll 보다 먼저 와야 함
-                                .requestMatchers("/api/chat/**").authenticated()
-                                .requestMatchers("/api/group-buy/**").authenticated()
-                                .requestMatchers("/api/user/**").authenticated() // 유저 정보 관련 추가
-                                .requestMatchers("/api/receipt/**").authenticated() // 영수증 분석(Gemini 유료 호출)은 로그인 필수
-
-                                .requestMatchers("/api/**").permitAll() // 나머지 API 허용 (포괄 규칙은 구체 규칙 뒤)
-                                .anyRequest().authenticated() // 그 외 모든 요청은 인증 필요
+                                // 그 외 모든 요청(모든 /api/** 포함)은 인증 필요. 포괄 permitAll 없음.
+                                .anyRequest().authenticated()
                 )
+                // 비로그인(깨진·만료 토큰 포함) → 401, 로그인했지만 권한 부족 → 403. 본문은 에러 계약 JSON.
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(SecurityErrorResponder.unauthorized())
+                        .accessDeniedHandler(SecurityErrorResponder.forbidden()))
                 .sessionManagement(session -> session.sessionCreationPolicy(STATELESS)) // 세션 미사용
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)

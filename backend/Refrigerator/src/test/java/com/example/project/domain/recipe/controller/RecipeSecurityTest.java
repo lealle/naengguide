@@ -98,13 +98,14 @@ class RecipeSecurityTest {
 
     @Test
     void 비로그인_삭제는_거부되고_서비스를_호출하지_않는다() throws Exception {
-        mvc.perform(delete("/api/recipes/1")).andExpect(status().isForbidden());
+        // W5: 비로그인은 401 (권한 부족 403 은 로그인 사용자 케이스)
+        mvc.perform(delete("/api/recipes/1")).andExpect(status().isUnauthorized());
         verify(recipeService, never()).deleteRecipe(anyLong());
     }
 
     @Test
     void 비로그인_이미지_교체는_거부되고_서비스를_호출하지_않는다() throws Exception {
-        mvc.perform(multipart("/api/recipes/1/image").file(image())).andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/recipes/1/image").file(image())).andExpect(status().isUnauthorized());
         verify(recipeService, never()).uploadRecipeImage(anyLong(), any());
     }
 

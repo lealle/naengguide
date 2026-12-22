@@ -78,10 +78,11 @@ class SecurityConfigurationOrderTest {
 
     @Test
     void protectedPathsRequireAuthentication() throws Exception {
-        mvc.perform(get("/api/chat/room/1")).andExpect(status().isForbidden());
-        mvc.perform(post("/api/chat/room/1/leave")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/group-buy/5")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/user/me")).andExpect(status().isForbidden());
+        // W5: 비로그인은 403 이 아니라 401 (로그인했지만 권한 부족만 403)
+        mvc.perform(get("/api/chat/room/1")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/chat/room/1/leave")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/group-buy/5")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/user/me")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -95,20 +96,24 @@ class SecurityConfigurationOrderTest {
     void explicitPublicPathsStayOpen() throws Exception {
         mvc.perform(get("/api/recipes/1")).andExpect(status().isOk());
         mvc.perform(get("/api/user/check-nickname")).andExpect(status().isOk());
-        mvc.perform(get("/api/chat/room/group-buy")).andExpect(status().isOk());
-        mvc.perform(get("/api/group-buy")).andExpect(status().isOk());
         mvc.perform(get("/api/neighborhoods/seoul")).andExpect(status().isOk());
+        // W5: "/api/chat/room/group-buy", "/api/group-buy" 화이트리스트 제거.
+        // 해당 컨트롤러가 @AuthenticationPrincipal 을 바로 역참조(비로그인 시 NPE)하고, 모바일은 항상 토큰을 보낸다.
+        mvc.perform(get("/api/chat/room/group-buy")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/group-buy")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void remainingApiPathsStayOpenAsBefore() throws Exception {
-        // 기존 "/api/**" permitAll 의미는 보호 경로 외에는 유지한다.
-        mvc.perform(get("/api/fridge/items/1")).andExpect(status().isOk());
-        mvc.perform(get("/api/notification")).andExpect(status().isOk());
+    void remainingApiPathsNowRequireAuthentication() throws Exception {
+        // W5: 기존 "/api/**" permitAll 제거. 명시 공개 경로 외 API 는 기본 인증 필요.
+        mvc.perform(get("/api/fridge/items/1")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/notification")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/fridge/items/1").with(user("u"))).andExpect(status().isOk());
+        mvc.perform(get("/api/notification").with(user("u"))).andExpect(status().isOk());
     }
 
     @Test
     void nonApiPathsRequireAuthentication() throws Exception {
-        mvc.perform(get("/admin")).andExpect(status().isForbidden());
+        mvc.perform(get("/admin")).andExpect(status().isUnauthorized());
     }
 }

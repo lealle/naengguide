@@ -18,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -45,6 +46,9 @@ import jakarta.validation.constraints.NotBlank;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(ErrorResponseContractTest.ErrorSamples.class)
+// W5 이후 "/api/**" 는 기본 인증 필요. 이 테스트는 컨트롤러 단계 예외 → 응답 계약이 대상이라 로그인 상태로 호출한다.
+// (보안 단계의 401/403 계약은 SecurityDefaultAuthTest 가 검증)
+@WithMockUser
 class ErrorResponseContractTest {
 
     @TestConfiguration
