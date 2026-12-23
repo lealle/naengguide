@@ -24,7 +24,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.example.project.global.exception.CustomException;
 
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.validation.ConstraintViolationException;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -55,14 +54,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotValid(MethodArgumentNotValidException e) {
         String fields = e.getBindingResult().getFieldErrors().stream()
                 .map(f -> f.getField() + ": " + f.getDefaultMessage())
-                .collect(Collectors.joining(", "));
-        return respond(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "입력값이 올바르지 않습니다. " + fields, e, false);
-    }
-
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraint(ConstraintViolationException e) {
-        String fields = e.getConstraintViolations().stream()
-                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
                 .collect(Collectors.joining(", "));
         return respond(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "입력값이 올바르지 않습니다. " + fields, e, false);
     }

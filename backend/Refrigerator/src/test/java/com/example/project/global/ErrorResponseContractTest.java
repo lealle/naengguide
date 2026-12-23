@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.project.global.exception.CustomException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -91,6 +92,18 @@ class ErrorResponseContractTest {
             throw new DataIntegrityViolationException(
                     "could not execute statement; SQL [insert into users (email) values (?)]; constraint [UK_EMAIL]");
         }
+
+        @GetMapping("/api/__errors/number")
+        String number(@RequestParam("n") Integer n) { return String.valueOf(n); }
+
+        @GetMapping("/api/__errors/custom")
+        String custom() { throw new CustomException("이미 신청했습니다.", "ALREADY_APPLIED"); }
+
+        @GetMapping("/api/__errors/checked")
+        String checked() throws java.io.IOException { throw new java.io.IOException("disk path C:/secret"); }
+
+        @GetMapping("/api/__errors/blank")
+        String blank() { throw new RuntimeException(" "); }
     }
 
     @Autowired MockMvc mvc;
@@ -193,5 +206,40 @@ class ErrorResponseContractTest {
     @Test
     void DB_예외는_500_SQL_노출_없음() throws Exception {
         assertError(call("DB 제약 위반(SQL 포함 메시지)", get("/api/__errors/sql")), 500, "INTERNAL_SERVER_ERROR");
+    }
+
+    @Test
+    void 타입이_맞지_않는_요청_파라미터는_400() throws Exception {
+        assertError(call("파라미터 타입 오류", get("/api/__errors/number").param("n", "abc")), 400, "INVALID_REQUEST");
+    }
+
+    @Test
+    void CustomException은_400_코드와_메시지_유지() throws Exception {
+        MvcResult r = call("CustomException", get("/api/__errors/custom"));
+        assertError(r, 400, "ALREADY_APPLIED");
+        assertThat(json(r).path("message").asText()).isEqualTo("이미 신청했습니다.");
+    }
+
+    @Test
+    void 지원하지_않는_요청_방식은_405() throws Exception {
+        assertError(call("요청 방식 오류", post("/api/__errors/param")), 405, "METHOD_NOT_ALLOWED");
+    }
+
+    @Test
+    void 지원하지_않는_콘텐츠_형식은_415() throws Exception {
+        assertError(call("콘텐츠 형식 오류", post("/api/__errors/json").contentType(MediaType.TEXT_PLAIN).content("a")),
+                415, "UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
+    void 검사_예외는_500_내부_메시지_없음() throws Exception {
+        MvcResult r = call("IOException", get("/api/__errors/checked"));
+        assertError(r, 500, "INTERNAL_SERVER_ERROR");
+        assertThat(json(r).path("message").asText()).doesNotContain("secret");
+    }
+
+    @Test
+    void 메시지가_비어_있으면_상태_설명으로_채운다() throws Exception {
+        assertError(call("빈 메시지", get("/api/__errors/blank")), 400, "BAD_REQUEST");
     }
 }

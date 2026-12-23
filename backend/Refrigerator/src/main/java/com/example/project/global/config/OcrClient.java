@@ -23,7 +23,7 @@ public class OcrClient {
     @Value("${clova.ocr.secret-key}")
     private String secretKey;
 
-    // 버전 1: 순수하게 추출된 텍스트(문장)만 반환
+    // 순수하게 추출된 텍스트(문장)만 반환
     public String getTextOnly(MultipartFile file) {
         String fullJsonResponse = getRawOcrResult(file);
         if (fullJsonResponse.startsWith("Error:")) return fullJsonResponse;
@@ -40,31 +40,6 @@ public class OcrClient {
             }
         }
         return extractedText.toString().trim();
-    }
-
-    // 버전 2: 텍스트 + 원본 JSON 전체를 합쳐서 반환
-    public String getAllData(MultipartFile file) {
-        String fullJsonResponse = getRawOcrResult(file);
-        if (fullJsonResponse.startsWith("Error:")) return fullJsonResponse;
-
-        JSONObject rawResponse = new JSONObject(fullJsonResponse);
-        
-        // 텍스트 추출 부분
-        StringBuilder extractedText = new StringBuilder();
-        JSONArray imagesArray = rawResponse.getJSONArray("images");
-        if (imagesArray.length() > 0) {
-            JSONArray fields = imagesArray.getJSONObject(0).getJSONArray("fields");
-            for (int i = 0; i < fields.length(); i++) {
-                extractedText.append(fields.getJSONObject(i).getString("inferText")).append(" ");
-            }
-        }
-
-        // 결과 합치기
-        JSONObject finalResult = new JSONObject();
-        finalResult.put("extractedText", extractedText.toString().trim());
-        finalResult.put("original", rawResponse); // 전체 데이터 포함
-
-        return finalResult.toString();
     }
 
     // [공통 내부 메소드] Clova API와 직접 통신하여 원본 JSON 문자열을 가져옴

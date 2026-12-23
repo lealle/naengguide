@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -138,6 +139,7 @@ class SecurityDefaultAuthTest {
         for (MockHttpServletRequestBuilder req : protectedRequests()) {
             mvc.perform(req)
                     .andExpect(status().isUnauthorized())
+                    .andExpect(header().string("Content-Type", "application/json;charset=UTF-8"))
                     .andExpect(jsonPath("$.success").value(false))
                     .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                     .andExpect(jsonPath("$.message").isNotEmpty())
