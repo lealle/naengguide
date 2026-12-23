@@ -98,6 +98,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     authorizeSubscribe(accessor.getDestination(), accessor.getUser());
                 }
 
+                // 메시지 전송은 컨트롤러(/pub)로만 받습니다. /sub 로 직접 보내면 컨트롤러의 발신자·멤버 확인을 거치지 않고
+                // 브로커가 구독자에게 바로 전달하므로 거부합니다.
+                if (accessor != null && StompCommand.SEND.equals(accessor.getCommand())
+                        && (accessor.getDestination() == null || !accessor.getDestination().startsWith("/pub/"))) {
+                    throw new MessageDeliveryException("메시지를 보낼 수 없는 경로입니다.");
+                }
+
                 // 채팅 본문(payload)은 개인정보라 로그에 남기지 않습니다.
                 if (accessor != null && log.isDebugEnabled()) {
                     log.debug("STOMP {} {}", accessor.getCommand(), accessor.getDestination());

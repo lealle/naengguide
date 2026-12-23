@@ -133,4 +133,29 @@ class WebSocketConfigTest {
                     .isInstanceOf(org.springframework.messaging.MessagingException.class);
         }
     }
+
+    // ---------- SEND: 컨트롤러 경로(/pub)로만 전송 ----------
+
+    private Message<?> send(String destination) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        if (destination != null) {
+            accessor.setDestination(destination);
+        }
+        accessor.setLeaveMutable(true);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
+
+    @Test
+    void 구독_경로로_직접_보낸_메시지는_거부한다() {
+        for (String dest : new String[]{"/sub/chat/room/1", "/pubx", null}) {
+            assertThatThrownBy(() -> interceptor().preSend(send(dest), mock(MessageChannel.class)))
+                    .as("%s", dest)
+                    .isInstanceOf(org.springframework.messaging.MessagingException.class);
+        }
+    }
+
+    @Test
+    void 컨트롤러_경로로_보낸_메시지는_통과한다() {
+        assertThat(interceptor().preSend(send("/pub/chat/message"), mock(MessageChannel.class))).isNotNull();
+    }
 }
