@@ -9,6 +9,7 @@ import com.example.project.security.token.Token;
 import com.example.project.security.token.TokenRepository;
 import com.example.project.security.token.TokenType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -16,8 +17,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -155,41 +158,42 @@ public class AuthenticationService {
 	}
 
 	/**
-	 * Refresh Token을 이용해 Access Token 재발급
+	 * Refresh Token을 이용해 Access Token 재발급.
+	 * 토큰이 없거나 틀리거나 만료됐으면 모두 401 이다. 앱은 401 일 때만 로그인 정보를 지운다.
 	 */
 	public void refreshToken(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		final String refreshToken = bearerToken(request);
+		final Users user = userOfValidToken(refreshToken);
 
+		var accessToken = jwtService.generateToken(user);
+
+		// 기존 토큰 폐기 후 새 토큰 저장
+		revokeAllUserTokens(user);
+		saveUserToken(user, accessToken);
+
+		var authResponse = AuthenticationResponse.builder().accessToken(accessToken).refreshToken(refreshToken)
+				.userId(user.getUserId()).build();
+
+		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		new ObjectMapper().writeValue(response.getOutputStream(), authResponse);
+	}
+
+	private String bearerToken(HttpServletRequest request) {
 		final String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-		final String refreshToken;
-		final String userEmail;
-
-		// Authorization 헤더가 없거나 Bearer 토큰이 아니면 종료
-		if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-			return;
+		if (authHeader == null || !authHeader.startsWith("Bearer ") || authHeader.substring(7).isBlank()) {
+			throw new BadCredentialsException("refresh token is missing");
 		}
+		return authHeader.substring(7);
+	}
 
-		refreshToken = authHeader.substring(7);
-		userEmail = jwtService.extractUsername(refreshToken);
-
-		if (userEmail != null) {
-			var user = repository.findByEmail(userEmail).orElseThrow();
-
-			// Refresh Token 유효성 검증
-			if (jwtService.isTokenValid(refreshToken, user)) {
-
-				// 새로운 Access Token 발급
-				var accessToken = jwtService.generateToken(user);
-
-				// 기존 토큰 폐기 후 새 토큰 저장
-				revokeAllUserTokens(user);
-				saveUserToken(user, accessToken);
-
-				var authResponse = AuthenticationResponse.builder().accessToken(accessToken).refreshToken(refreshToken)
-						.build();
-
-				// 응답으로 토큰 반환
-				new ObjectMapper().writeValue(response.getOutputStream(), authResponse);
-			}
+	private Users userOfValidToken(String refreshToken) {
+		try {
+			return Optional.ofNullable(jwtService.extractUsername(refreshToken))
+					.flatMap(repository::findByEmail)
+					.filter(user -> jwtService.isTokenValid(refreshToken, user))
+					.orElseThrow(() -> new BadCredentialsException("refresh token is not valid"));
+		} catch (JwtException e) {
+			throw new BadCredentialsException("refresh token is not valid", e);
 		}
 	}
 
