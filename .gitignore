@@ -45,3 +45,7 @@ GoogleService-Info.plist
 .aws/
 /backend/Refrigerator/src/main/resources/application.yaml
 /backend/Refrigerator/src/main/resources/application.yml
+
+# Personal AI agent instructions (local only)
+AGENTS.md
+CLAUDE.md
