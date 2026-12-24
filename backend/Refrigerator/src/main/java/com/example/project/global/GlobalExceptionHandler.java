@@ -21,6 +21,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.example.project.global.ai.AiServiceException;
 import com.example.project.global.exception.CustomException;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -41,6 +42,7 @@ import lombok.extern.slf4j.Slf4j;
  * | AccessDeniedException                                   | 403  | FORBIDDEN             | 예외 메시지(도메인)   |
  * | 없는 경로·EntityNotFoundException·NoSuchElementException(orElseThrow) | 404 | NOT_FOUND | 고정 문구/도메인 |
  * | 지원 안 하는 메서드·미디어 타입                             | 405/415 | METHOD_NOT_ALLOWED / UNSUPPORTED_MEDIA_TYPE | 고정 문구 |
+ * | AiServiceException                                      | 503  | AI_UNAVAILABLE        | 고정 문구, 외부 응답 금지 |
  * | 그 외 모든 예외(NPE, DB 예외 등)                           | 500  | INTERNAL_SERVER_ERROR | 고정 문구, 내부 메시지 금지 |
  *
  * 모든 응답은 JSON {success:false, code, message, traceId}. traceId 는 서버 로그와 맞춰 보기 위한 값.
@@ -144,6 +146,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMediaType(HttpMediaTypeNotSupportedException e) {
         return respond(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 콘텐츠 형식입니다.", e, false);
+    }
+
+    // ---------- 503 ----------
+    @ExceptionHandler(AiServiceException.class)
+    public ResponseEntity<ErrorResponse> handleAiService(AiServiceException e) {
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
+                "AI 분석을 쓸 수 없습니다. 잠시 후 다시 시도해 주세요.", e, true);
     }
 
     // ---------- 500 ----------

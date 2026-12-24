@@ -57,10 +57,10 @@ public class GeminiClient {
             return textNode.asText().trim();
 
         } catch (WebClientResponseException e) {
-            throw new RuntimeException("Gemini HTTP exception: status=" + e.getStatusCode()
+            throw new AiServiceException("Gemini HTTP exception: status=" + e.getStatusCode()
                 + " body=" + e.getResponseBodyAsString(), e);
         } catch (Exception e) {
-            throw new RuntimeException("Gemini generateText failed: " + e.getMessage(), e);
+            throw new AiServiceException("Gemini generateText failed: " + e.getMessage(), e);
         }
     }
 
