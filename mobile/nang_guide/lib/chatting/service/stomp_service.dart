@@ -8,6 +8,11 @@ import 'package:honbop_mate/core/config/app_config.dart';
 
 class ChatStompService extends GetxService {
   // GetxService 상속 추천
+  ChatStompService({String? url, this.connectionTimeout = AppConfig.wsConnectionTimeout})
+    : _url = url ?? AppConfig.wsUrl;
+
+  final String _url;
+  final Duration connectionTimeout;
   StompClient? _client;
 
   /// 지금 열어 둔 방과 새 글을 받을 함수. 연결이 끊겼다 돌아오면 다시 구독한다.
@@ -22,14 +27,14 @@ class ChatStompService extends GetxService {
 
     final tokens = Get.find<TokenService>();
     final headers = <String, String>{};
-    final String targetUrl = AppConfig.wsUrl;
 
-    print("📡 [소켓 시도] 주소: $targetUrl");
+    print("📡 [소켓 시도] 주소: $_url");
 
     // 2. _client가 late가 아니므로 이제 안전하게 새로 할당 가능합니다.
     _client = StompClient(
       config: StompConfig(
-        url: targetUrl,
+        url: _url,
+        connectionTimeout: connectionTimeout,
         onConnect: (frame) {
           _subscriptions.clear();
           _rooms.keys.forEach(_subscribe);

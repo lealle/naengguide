@@ -43,10 +43,12 @@ class ChatController extends GetxController {
   void _initStompClient() {
     if (_tokenService.getAccessToken() == null) return;
 
+    stompClient?.deactivate(); // 다시 시도할 때 연결이 겹치지 않게 한다.
     final headers = <String, String>{};
     stompClient = StompClient(
       config: StompConfig(
         url: wsUrl,
+        connectionTimeout: AppConfig.wsConnectionTimeout,
         onConnect: (frame) {
           isConnected.value = true;
           print("✅ [소켓 연결 성공] 모든 방 구독을 시작합니다.");
