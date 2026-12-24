@@ -60,8 +60,11 @@ public class PantryController {
     }
 
     @DeleteMapping("/{pantryItemId}")
-    public ResponseEntity<Map<String, Object>> removePantry(@PathVariable("pantryItemId") Long pantryItemId) {
-        pantryService.removePantryItem(pantryItemId);
+    public ResponseEntity<Map<String, Object>> removePantry(
+            @PathVariable("pantryItemId") Long pantryItemId,
+            @AuthenticationPrincipal Users userDetails
+    ) {
+        pantryService.removePantryItem(userDetails.getUserId(), pantryItemId);
         return ResponseEntity.ok(Map.of("ok", true));
     }
 }

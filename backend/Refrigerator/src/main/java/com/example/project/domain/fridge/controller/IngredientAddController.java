@@ -60,7 +60,12 @@ public class IngredientAddController {
 
     // 사용자가 확정 + 상세 입력 → fridge_item 여러 개 생성 
     @PostMapping("/multi")
-    public ResponseEntity<List<IngredientCreateResponse>> createMulti(@RequestBody IngredientCreateBulkRequest req) {
+    public ResponseEntity<List<IngredientCreateResponse>> createMulti(
+            @RequestBody IngredientCreateBulkRequest req,
+            @AuthenticationPrincipal Users userDetails
+    ) {
+        // 본문의 userId 는 믿지 않는다. 다른 사람의 냉장고에 넣을 수 없게 로그인한 사용자로 덮어쓴다.
+        req.setUserId(userDetails.getUserId());
         return ResponseEntity.ok(ingredientAddService.createMulti(req));
     }
 }
