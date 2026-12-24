@@ -23,6 +23,7 @@ class ChatController extends GetxController {
   var chatRooms = <ChatRoom>[].obs; // 채팅방 목록 (Obx로 화면 갱신)
   var messages = <ChatMessage>[].obs; // 현재 방의 메시지 내역
   var isLoading = false.obs;
+  final loadFailed = false.obs;
   var isConnected = false.obs;
 
   var chatingData = <String, dynamic>{}.obs;
@@ -112,6 +113,7 @@ class ChatController extends GetxController {
       // 1. 서비스에서 dynamic 리스트 가져오기
       final List<dynamic>? data = await _chatService.fetchChatMyRooms();
 
+      loadFailed.value = data == null;
       if (data != null) {
         // 2. Map을 돌면서 ChatRoom 모델로 하나씩 변환 (핵심!)
         final rooms = data.map((json) => ChatRoom.fromJson(json)).toList();

@@ -236,22 +236,6 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     TextButton(
-                      onPressed: () {},
-                      child: const Text(
-                        '아이디 찾기',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    const Text('|', style: TextStyle(color: Colors.white70)),
-                    TextButton(
-                      onPressed: () {},
-                      child: const Text(
-                        '비밀번호 찾기',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    const Text('|', style: TextStyle(color: Colors.white70)),
-                    TextButton(
                       onPressed: () {
                         Get.to(() => const EmailSignUpScreen());
                       },

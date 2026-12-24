@@ -59,80 +59,44 @@ class CommunityController extends GetxController {
   // 3. 내 주위에 있는 개인방 목록 불러오기
   // =================================================
   // community_controller.dart
-  Future<void> fetchRooms() async {
-    try {
-      print('🔄 [컨트롤러] fetchRooms 실행');
-      isLoading.value = true;
+  Future<void> fetchRooms() => _load('all', _gonguService.getLocalGonguRooms);
 
-      final result = await _gonguService.getLocalGonguRooms();
-
-      if (result != null) {
-        gonguRooms.assignAll(result);
-        print('🎯 [컨트롤러] 데이터 할당 완료. 현재 개수: ${gonguRooms.length}');
-      } else {
-        print('🚫 [컨트롤러] 서버에서 빈 값을 받았습니다.');
-      }
-    } catch (e) {
-      print('❌ [컨트롤러] fetchRooms 에러 발생: $e');
-    } finally {
-      isLoading.value = false;
-    }
+  /// 입력한 낱말로 공구방을 찾는다. 비어 있으면 전체를 보여 준다.
+  Future<void> searchRooms(String keyword) {
+    final word = keyword.trim();
+    if (word.isEmpty) return fetchRooms();
+    return _load('search:$word', () => _gonguService.getLocalSearchRooms(word));
   }
 
-  // =================================================
-  // 공구방 검색 함수
-  // 검색란에 입력된 키워드로 공구방을 검색
-  // =================================================
-
-  Future<void> searchRooms(String keyword) async {
-    try {
-      if (keyword.trim().isEmpty) {
-        fetchRooms(); // 검색어가 없으면 전체 목록 로드
-        return;
-      }
-
-      print('🔍 [컨트롤러] 검색 시작: $keyword');
-      isLoading.value = true;
-
-      // 새로 만드신 검색 서비스 호출
-      final result = await _gonguService.getLocalSearchRooms(keyword);
-
-      if (result != null) {
-        gonguRooms.assignAll(result);
-        print('🎯 [검색 성공] 결과 개수: ${gonguRooms.length}');
-      } else {
-        gonguRooms.clear(); // 결과가 없으면 리스트 비움
-        print('🚫 [검색 결과 없음]');
-      }
-    } catch (e) {
-      print('❌ [검색 에러]: $e');
-    } finally {
-      isLoading.value = false;
-    }
-  }
-
-  // 🎯 카테고리 클릭 시 호출할 함수
-  Future<void> filterByCategory(int? categoryId) async {
+  Future<void> filterByCategory(int? categoryId) {
     selectedCategoryId.value = categoryId; // UI 하이라이트용
+    if (categoryId == null) return fetchRooms();
+    return _load(
+      'category:$categoryId',
+      () => _gonguService.getLocalFilterCategoryRooms(categoryId),
+    );
+  }
+
+  Future<void> retry() => _lastLoad == null ? fetchRooms() : _load(_shown, _lastLoad!);
+
+  String _shown = '';
+  Future<List<dynamic>?> Function()? _lastLoad;
+
+  /// 서비스는 실패하면 null을 준다. 빈 목록과 구분해 알린다.
+  Future<void> _load(String view, Future<List<dynamic>?> Function() request) async {
+    if (view != _shown) gonguRooms.clear();
+    _shown = view;
+    _lastLoad = request;
     isLoading.value = true;
 
-    try {
-      List<dynamic>? results;
-      if (categoryId == null) {
-        results = await _gonguService.getLocalGonguRooms(); // 전체 보기
-      } else {
-        results = await _gonguService.getLocalFilterCategoryRooms(
-          categoryId,
-        ); // 필터링
-      }
-
-      if (results != null) {
-        gonguRooms.assignAll(results); // 리스트 갱신
-      }
-    } catch (e) {
-      print("❌ 카테고리 필터링 에러: $e");
-    } finally {
-      isLoading.value = false;
+    final result = await request();
+    if (_lastLoad != request) return; // 기다리는 사이 다른 목록을 열었다.
+    if (result == null) {
+      errorMessage.value = '게시글을 불러오지 못했습니다.';
+    } else {
+      errorMessage.value = '';
+      gonguRooms.assignAll(result);
     }
+    isLoading.value = false;
   }
 }

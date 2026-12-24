@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:honbop_mate/chatting/controller/chat_controller.dart';
 import 'package:honbop_mate/chatting/model/chat_model.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
 import 'package:honbop_mate/routes/app_routes.dart';
 
@@ -29,6 +30,20 @@ class ChatListScreen extends StatelessWidget {
       body: Obx(() {
         if (controller.isLoading.value) {
           return const Center(child: CircularProgressIndicator());
+        }
+
+        if (controller.loadFailed.value) {
+          return Align(
+            alignment: Alignment.topCenter,
+            child: LoadFailedNotice(
+              message: '채팅방을 불러오지 못했습니다.',
+              onRetry: controller.loadInitialData,
+            ),
+          );
+        }
+
+        if (controller.chatRooms.isEmpty) {
+          return const Center(child: Text('참여 중인 채팅방이 없습니다.'));
         }
 
         return ListView.builder(

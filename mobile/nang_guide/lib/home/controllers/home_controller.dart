@@ -31,7 +31,12 @@ class HomeController extends GetxController {
 
     // ✅ 가계부 데이터(이번달/지난달 총액)가 변경될 때마다 요약 문구 갱신
     everAll(
-      [_ledgerController.totalExpense, _ledgerController.lastMonthTotal],
+      [
+        _ledgerController.totalExpense,
+        _ledgerController.lastMonthTotal,
+        _ledgerController.isLoading,
+        _ledgerController.loadFailed,
+      ],
       (_) {
         _generateMonthlySummary();
       },
@@ -73,6 +78,12 @@ class HomeController extends GetxController {
 
   /// ✅ 이번 달 지출과 지난달 지출을 비교하여 문구 생성
   void _generateMonthlySummary() {
+    if (_ledgerController.loadFailed.value) {
+      monthlySummaryMessage.value = "지출을 불러오지 못했습니다.\n가계부에서 다시 시도해 주세요.";
+      return;
+    }
+    if (_ledgerController.isLoading.value) return;
+
     int current = _ledgerController.totalExpense.value;
     int last = _ledgerController.lastMonthTotal.value;
     int diff = (current - last).abs();
@@ -93,6 +104,9 @@ class HomeController extends GetxController {
     monthlySummaryMessage.value =
         "이번 달 지출 $formattedCurrent원,\n지난달보다 $comparisonText";
   }
+
+  /// 재료 조회가 실패했을 때 보일 문장. 성공했으면 비어 있다.
+  String get fridgeError => _fridgeController.errorMessage.value;
 
   void _updateTopImminentItems() {
     // 냉장고 컨트롤러의 전체 리스트를 복사

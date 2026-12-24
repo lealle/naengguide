@@ -4,6 +4,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:honbop_mate/chatting/controller/chat_room_controller.dart';
 import 'package:honbop_mate/community/models/stomp_model.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/login/service/auth_service.dart';
 import 'package:honbop_mate/routes/app_routes.dart';
 
@@ -40,6 +41,14 @@ class ChatScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
+          Obx(
+            () => controller.historyFailed.value
+                ? LoadFailedNotice(
+                    message: '지난 대화를 불러오지 못했습니다.',
+                    onRetry: controller.fetchChatHistory,
+                  )
+                : const SizedBox.shrink(),
+          ),
           Expanded(
             child: Obx(() {
               return ListView.builder(
@@ -104,9 +113,11 @@ class ChatScreen extends StatelessWidget {
                   size: 20,
                 ),
                 onPressed: () {
-                  if (tc.text.trim().isNotEmpty) {
-                    controller.sendMessage(tc.text);
+                  if (tc.text.trim().isEmpty) return;
+                  if (controller.sendMessage(tc.text)) {
                     tc.clear();
+                  } else {
+                    Get.snackbar('보내지 못했습니다', '연결을 확인한 뒤 다시 보내 주세요.');
                   }
                 },
               ),

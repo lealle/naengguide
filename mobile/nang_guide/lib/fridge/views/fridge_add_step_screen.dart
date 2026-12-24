@@ -53,7 +53,8 @@ class FridgeAddStepScreen extends GetView<FridgeAddController> {
 
   // --- [Step 1] 재료 이름 입력 ---
   Widget _buildNameInputStep() {
-    final TextEditingController textController = TextEditingController();
+    // 조회에 실패해 화면을 다시 그려도 입력한 이름이 남게 한다.
+    final textController = TextEditingController(text: controller.inputName.value);
     return Padding(
       padding: const EdgeInsets.all(20.0),
       child: Column(
@@ -154,7 +155,9 @@ class FridgeAddStepScreen extends GetView<FridgeAddController> {
           Row(
             children: [
               IconButton(
-                onPressed: () => controller.quantity.value--,
+                onPressed: () {
+                  if (controller.quantity.value > 1) controller.quantity.value--;
+                },
                 icon: const Icon(Icons.remove),
               ),
               // 2. controller.isEditing 대신 위에서 만든 isEditing을 사용

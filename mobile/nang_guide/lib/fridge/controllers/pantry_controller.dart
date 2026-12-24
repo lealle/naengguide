@@ -95,6 +95,8 @@ class PantryController extends GetxController {
       if (success) {
         // 로컬 리스트에서 즉시 제거 (낙관적 업데이트)
         pantryItems.removeWhere((item) => item.pantryItemId == pantryItemId);
+      } else {
+        Get.snackbar('알림', '조미료를 지우지 못했습니다. 다시 시도해 주세요.');
       }
     } catch (e) {
       print('Delete Pantry Error: $e');

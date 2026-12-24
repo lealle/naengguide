@@ -149,19 +149,20 @@ class AuthApiClient extends GetxService {
   /// - true: 중복됨
   /// - false: 사용 가능
   /// =================================================
-  Future<bool> checkNickname(String nickname) async {
+  /// 확인하지 못했으면 null이다.
+  Future<bool?> checkNickname(String nickname) async {
     try {
       final response = await _dio.get(
         '/user/check-nickname',
         queryParameters: {'nickname': nickname},
       );
       if (response.statusCode == 200 && response.data != null) {
-        return response.data['isDuplicated'] ?? true;
+        return response.data['isDuplicated'];
       }
-      return true;
+      return null;
     } catch (e) {
       print('Error in checkNickname: $e');
-      return true;
+      return null;
     }
   }
 

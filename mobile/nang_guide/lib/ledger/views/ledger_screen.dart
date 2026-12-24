@@ -7,6 +7,7 @@ import 'package:honbop_mate/core/dialog/expense_edit_screen.dart';
 import 'package:honbop_mate/core/dialog/expense_registration_screen.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
 import 'package:honbop_mate/core/navigation/widgets/bottom_nav_bar.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/ledger/controller/ledger_api_client.dart';
 import 'package:honbop_mate/ledger/controller/ledger_controller.dart';
 import 'package:honbop_mate/ledger/models/ledger_models.dart';
@@ -40,6 +41,14 @@ class LedgerScreen extends StatelessWidget {
             children: [
               // 상단: 연/월 이동 + 월 총 지출 요약
               _buildHeader(),
+              Obx(
+                () => controller.loadFailed.value
+                    ? LoadFailedNotice(
+                        message: '지출을 불러오지 못했습니다.',
+                        onRetry: controller.fetchData,
+                      )
+                    : const SizedBox.shrink(),
+              ),
               // 내역 / 달력 탭 전환 컨트롤
               _buildTabSwitcher(),
               // 선택된 탭에 따른 본문 영역
@@ -124,8 +133,9 @@ class LedgerScreen extends StatelessWidget {
                 style: AppTextStyles.bodyMedium,
                 children: [
                   TextSpan(
-                    text:
-                        '${NumberFormat('#,###').format(controller.totalExpense.value)}원',
+                    text: controller.loadFailed.value && controller.historyItems.isEmpty
+                        ? '-'
+                        : '${NumberFormat('#,###').format(controller.totalExpense.value)}원',
                     style: AppTextStyles.bodyMediumBold.copyWith(
                       color: AppColors.error,
                     ),
@@ -278,7 +288,7 @@ class LedgerScreen extends StatelessWidget {
     if (sortedDates.isEmpty) {
       return Center(
         child: Text(
-          '기록된 내역이 없습니다.',
+          controller.loadFailed.value ? '' : '기록된 내역이 없습니다.',
           style: AppTextStyles.bodyMedium.copyWith(
             color: AppColors.textSecondary,
           ),

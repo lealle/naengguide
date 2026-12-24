@@ -21,10 +21,6 @@ class PostDetailScreen extends GetView<PostDetailController> {
             Get.offAllNamed(AppRoutes.COMMUNITY);
           },
         ),
-        actions: [
-          // 상단에도 공유나 신고 버튼 등을 넣을 수 있습니다.
-          IconButton(onPressed: () {}, icon: const Icon(Icons.share)),
-        ],
       ),
       body: Obx(() {
         // 1. 로딩 중일 때 처리

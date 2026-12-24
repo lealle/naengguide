@@ -20,6 +20,10 @@ class LedgerController extends GetxController {
   var lastMonthTotal = 0.obs; // 지난달 총액 저장용
   var isLoading = false.obs;
 
+  /// 마지막 조회가 실패했다. 화면의 금액과 목록은 최신이 아니거나 비어 있다.
+  final loadFailed = false.obs;
+  int _request = 0;
+
   // ============================================================
   // 2️⃣ 날짜 및 달력 데이터
   // ============================================================
@@ -48,57 +52,36 @@ class LedgerController extends GetxController {
   // 5️⃣ 서버 데이터 로딩 통합 로직 (모델 적용)
   // ============================================================
   Future<void> fetchData() async {
+    final request = ++_request;
+    final current = DateTime(year.value, month.value);
+    final previous = DateTime(year.value, month.value - 1); // 1월이면 작년 12월
     isLoading.value = true;
     try {
-      await Future.wait([
-        _fetchMonthlyExpenses(), // 이번 달 리스트
-        _fetchDailySummary(), // 이번 달 요약
-        _fetchLastMonthTotal(), // 지난달 총합 조회
-      ]);
+      final expenses = _apiClient.getMonthlyExpenses(current.year, current.month);
+      final summary = _apiClient.getDailySummary(current.year, current.month);
+      final lastSummary = _apiClient.getDailySummary(previous.year, previous.month);
+      await Future.wait([expenses, summary, lastSummary]);
+      if (request != _request) return; // 기다리는 사이 다른 달로 옮겼다.
+
+      historyItems.assignAll(await expenses);
+      dailySummaries.assignAll((await summary).toDailyMap());
+      totalExpense.value = (await summary).monthTotalAmount;
+      lastMonthTotal.value = (await lastSummary).monthTotalAmount;
+      loadFailed.value = false;
+    } catch (e) {
+      if (request == _request) loadFailed.value = true;
     } finally {
-      isLoading.value = false;
+      if (request == _request) isLoading.value = false;
     }
   }
 
-  /// 월별 지출 내역 리스트 조회
-  Future<void> _fetchMonthlyExpenses() async {
-    final response = await _apiClient.getMonthlyExpenses(
-      year.value,
-      month.value,
-    );
-    if (response != null && response['content'] != null) {
-      // ✅ 서버 JSON 리스트를 ExpenseResponse 모델 리스트로 변환
-      final List<dynamic> content = response['content'];
-      historyItems.assignAll(
-        content.map((json) => ExpenseResponse.fromJson(json)).toList(),
-      );
-    }
-  }
-
-  /// 월별 일자별 지출 요약 조회 (리스트를 받아서 직접 요약)
-  Future<void> _fetchDailySummary() async {
-    final response = await _apiClient.getDailySummary(year.value, month.value);
-    if (response != null) {
-      // ✅ MonthlyDailySummaryResponse 모델 사용
-      // ✅ 모델 내부의 유틸 메서드로 Map 갱신
-      dailySummaries.assignAll(response.toDailyMap());
-      totalExpense.value = response.monthTotalAmount;
-    }
-  }
-
-  /// ✅ [추가] 지난달 총액만 가져오는 전용 메서드
-  Future<void> _fetchLastMonthTotal() async {
-    // 1월인 경우 자동으로 작년 12월을 계산함
-    DateTime lastMonthDate = DateTime(year.value, month.value - 1);
-
-    final response = await _apiClient.getDailySummary(
-      lastMonthDate.year,
-      lastMonthDate.month,
-    );
-
-    if (response != null) {
-      lastMonthTotal.value = response.monthTotalAmount;
-    }
+  /// 다른 달의 내역이 새 달의 것처럼 보이지 않게 비우고 불러온다.
+  void _openMonth() {
+    historyItems.clear();
+    dailySummaries.clear();
+    totalExpense.value = 0;
+    generateDays();
+    fetchData();
   }
 
   // ============================================================
@@ -192,8 +175,7 @@ class LedgerController extends GetxController {
     } else {
       month.value++;
     }
-    generateDays();
-    fetchData();
+    _openMonth();
   }
 
   void previousMonth() {
@@ -203,15 +185,13 @@ class LedgerController extends GetxController {
     } else {
       month.value--;
     }
-    generateDays();
-    fetchData();
+    _openMonth();
   }
 
   void updateYearMonth(int newYear, int newMonth) {
     year.value = newYear;
     month.value = newMonth;
-    generateDays();
-    fetchData();
+    _openMonth();
   }
 
   /// 선택된 연/월 기준 달력 날짜 구조 생성
@@ -263,6 +243,8 @@ class LedgerController extends GetxController {
         await fetchData();
         Get.back();
         Get.snackbar("저장 완료", "가계부 내역이 추가되었습니다.");
+      } else {
+        Get.snackbar("저장하지 못했습니다", "연결을 확인하고 다시 시도해 주세요.");
       }
     } catch (e) {
       print("Error during addExpense: $e");
@@ -313,6 +295,8 @@ class LedgerController extends GetxController {
         await fetchData();
         Get.back();
         Get.snackbar("수정 완료", "내역이 성공적으로 수정되었습니다.");
+      } else {
+        Get.snackbar("수정하지 못했습니다", "연결을 확인하고 다시 시도해 주세요.");
       }
     } catch (e) {
       print("Error updating expense: $e");

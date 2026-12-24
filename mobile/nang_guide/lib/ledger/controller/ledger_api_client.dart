@@ -95,54 +95,39 @@ class LedgerApiClient extends GetxService {
   // - 달력 탭 / 월별 리스트 화면에서 사용
   // - 특정 연/월 기준으로 지출 목록을 서버에서 조회
   // ============================================================
-  Future<Map<String, dynamic>?> getMonthlyExpenses(
-    int year,
-    int month, {
-    int page = 0,
-    int size = 15,
-  }) async {
-    try {
-      // ✅ 400 에러 방지: 모든 파라미터를 .toString()으로 명시적 변환
+  Future<List<ExpenseResponse>> getMonthlyExpenses(int year, int month) async {
+    final expenses = <ExpenseResponse>[];
+    var page = 0;
+    var totalPages = 1;
+    while (page < totalPages) {
       final response = await _dio.get(
         '/expenses/monthly',
         queryParameters: {
-          'year': year.toString(),
-          'month': month.toString(),
-          'page': page.toString(),
-          'size': size.toString(),
-          'sort': 'spentAt,desc', // 기본 정렬 고정
+          'year': '$year',
+          'month': '$month',
+          'page': '$page',
+          'size': '100',
+          'sort': 'spentAt,desc',
         },
       );
-      return response.data;
-    } on dio.DioException catch (e) {
-      print('월별 목록 조회 실패: ${e.response?.data ?? e.message}');
-      return null;
+      final data = response.data as Map<String, dynamic>;
+      expenses.addAll((data['content'] as List).map((json) => ExpenseResponse.fromJson(json)));
+      totalPages = data['totalPages'] ?? 1;
+      page++;
     }
+    return expenses;
   }
 
   // ============================================================
   // 7️⃣ 월별 일자별 지출 요약 조회
   // - 달력 UI에서 날짜별 총 지출 금액 표시용
   // ============================================================
-  Future<MonthlyDailySummaryResponse> getDailySummary(
-    int year,
-    int month,
-  ) async {
-    try {
-      final response = await _dio.get(
-        '/expenses/monthly/daily-summary',
-        queryParameters: {'year': year.toString(), 'month': month.toString()},
-      );
-      return MonthlyDailySummaryResponse.fromJson(response.data);
-    } on dio.DioException catch (e) {
-      print('일일 요약 조회 실패: ${e.response?.data ?? e.message}');
-      return MonthlyDailySummaryResponse(
-        year: year,
-        month: month,
-        monthTotalAmount: 0,
-        dailyAmounts: [],
-      );
-    }
+  Future<MonthlyDailySummaryResponse> getDailySummary(int year, int month) async {
+    final response = await _dio.get(
+      '/expenses/monthly/daily-summary',
+      queryParameters: {'year': '$year', 'month': '$month'},
+    );
+    return MonthlyDailySummaryResponse.fromJson(response.data);
   }
 
   // ============================================================

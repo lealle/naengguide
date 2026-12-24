@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:honbop_mate/community/controller/community_controller.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
 import 'package:honbop_mate/core/navigation/widgets/bottom_nav_bar.dart';
@@ -84,6 +85,16 @@ class CommunityScreen extends StatelessWidget {
             child: Obx(() {
               if (Controller.isLoading.value) {
                 return const Center(child: CircularProgressIndicator());
+              }
+
+              if (Controller.errorMessage.isNotEmpty && Controller.gonguRooms.isEmpty) {
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: LoadFailedNotice(
+                    message: Controller.errorMessage.value,
+                    onRetry: Controller.retry,
+                  ),
+                );
               }
 
               if (Controller.gonguRooms.isEmpty) {
