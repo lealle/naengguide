@@ -1,5 +1,4 @@
 class IngredientCreateRequest {
-  final int userId;
   final String inputName;
   final int? itemAliasId;
   final int? itemId;
@@ -8,7 +7,6 @@ class IngredientCreateRequest {
   final DateTime purchaseDate;
 
   IngredientCreateRequest({
-    required this.userId,
     required this.inputName,
     this.itemAliasId,
     this.itemId,
@@ -20,7 +18,6 @@ class IngredientCreateRequest {
   /// 서버로 전송하기 위한 JSON 변환
   Map<String, dynamic> toJson() {
     return {
-      'userId': userId,
       'inputName': inputName,
       'itemAliasId': itemAliasId,
       'itemId': itemId,
@@ -33,7 +30,6 @@ class IngredientCreateRequest {
 
   /// 참고: 정적 팩토리 메서드를 만들어 상황별 객체 생성을 도와줄 수 있습니다.
   factory IngredientCreateRequest.fromResolve({
-    required int userId,
     required String inputName,
     int? aliasId,
     int? itemId,
@@ -42,7 +38,6 @@ class IngredientCreateRequest {
     required DateTime purchaseDate,
   }) {
     return IngredientCreateRequest(
-      userId: userId,
       inputName: inputName,
       itemAliasId: aliasId,
       itemId: itemId,

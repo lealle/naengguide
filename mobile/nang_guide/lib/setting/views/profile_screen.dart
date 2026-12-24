@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
 import 'package:honbop_mate/core/navigation/controllers/nav_controller.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
+import 'package:honbop_mate/login/controller/auth_controller.dart';
 import 'package:honbop_mate/setting/controller/profile_controller.dart';
 import 'package:honbop_mate/setting/views/profile_edit_screen.dart';
 
@@ -42,11 +43,7 @@ class ProfileScreen extends StatelessWidget {
                 // 2. 로그아웃: onTap 콜백 전달
                 _buildMenuItem(
                   "로그아웃",
-                  onTap: () {
-                    // 로그아웃 클릭 시 첫 페이지(로그인 화면)으로 이동 및 스택을 제거
-                    print("로그아웃 실행"); // 추후에 주석 처리
-                    Get.offAllNamed('/login'); // 설정한 초기 경로명으로 변경
-                  },
+                  onTap: () => Get.find<AuthController>().logout(),
                 ),
                 _buildMenuItem("탈퇴"),
               ]),

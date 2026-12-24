@@ -21,7 +21,8 @@ class ChatStompService extends GetxService {
       return;
     }
 
-    final token = Get.find<TokenService>().getAccessToken();
+    final tokens = Get.find<TokenService>();
+    final headers = <String, String>{};
     final String targetUrl = AppConfig.wsUrl;
 
     print("📡 [소켓 시도] 주소: $targetUrl");
@@ -34,7 +35,11 @@ class ChatStompService extends GetxService {
           isConnected.value = true;
           print("🔓 [소켓 개통] 드디어 연결 성공!");
         },
-        stompConnectHeaders: {'Authorization': 'Bearer $token'},
+        // 끊겨서 다시 연결할 때도 그때의 토큰을 쓴다.
+        beforeConnect: () async =>
+            headers['Authorization'] = 'Bearer ${tokens.getAccessToken()}',
+        stompConnectHeaders: headers,
+        onWebSocketDone: () => isConnected.value = false,
         onWebSocketError: (error) => print("❌ 웹소켓 에러: $error"),
         onStompError: (frame) => print("❌ STOMP 에러: ${frame.body}"),
         onDisconnect: (frame) {
@@ -100,6 +105,13 @@ class ChatStompService extends GetxService {
     } catch (e) {
       print("🔥 [전송 과정 에러]: $e");
     }
+  }
+
+  /// 로그아웃할 때 부른다. 남기면 다음 사용자의 메시지가 이전 사용자 이름으로 전송된다.
+  void disconnect() {
+    _client?.deactivate();
+    _client = null;
+    isConnected.value = false;
   }
 
   @override
