@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart%20';
+import 'package:get/get.dart';
 import 'package:honbop_mate/community/controller/community_controller.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
