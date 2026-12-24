@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:honbop_mate/core/models/spring_response_model.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:http/http.dart' as http;
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class UserResponse {
   final String? accessToken;
@@ -71,7 +72,7 @@ class ApiService {
   Future<Map<String, dynamic>> getRequest(String endpoint) async {
     var token = _tokenService.getAccessToken();
     if (token == null) throw Exception("No token found");
-    final url = "http://10.0.2.2:8080/$endpoint";
+    final url = "${AppConfig.serverUrl}/$endpoint";
 
     final httpResponse = await http.get(
       Uri.parse(url),
@@ -100,7 +101,7 @@ class ApiService {
   ) async {
     var token = _tokenService.getAccessToken();
     if (token == null) throw Exception("No token found");
-    final url = "http://10.0.2.2:8080/$endpoint";
+    final url = "${AppConfig.serverUrl}/$endpoint";
 
     //
     final springResponse = await http.post(

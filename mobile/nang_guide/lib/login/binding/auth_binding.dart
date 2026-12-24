@@ -6,6 +6,7 @@ import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/controller/auth_controller.dart';
 import 'package:honbop_mate/login/service/auth_api_client.dart';
 import 'package:honbop_mate/login/service/google_auth_service.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class AuthBinding extends Bindings {
   // Bindings 클래스는 "앱이 특정 화면에 진입하거나 시작될 때, 필요한 도구(컨트롤러, 서비스 등)를 메모리에 미리 준비해두는 설정 파일" 역할
@@ -24,7 +25,7 @@ class AuthBinding extends Bindings {
     // 2. HTTP 통신 클라이언트(Dio): 백엔드 서버(API)와 통신하기 위한 객체
     // 서버 주소(baseUrl)를 설정하여 모든 API 호출의 기본 경로를 지정합니다.
     Get.put(
-      Dio(BaseOptions(baseUrl: 'http://10.0.2.2:8080/api')),
+      Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
       permanent: true,
     );
 

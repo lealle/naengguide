@@ -4,6 +4,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/routes/app_routes.dart';
 import 'package:stomp_dart_client/stomp_dart_client.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 /// ---------------------------------------------
 /// 인증/회원 관련 API 통신을 담당하는 Client
@@ -96,7 +97,7 @@ class ChatService extends GetxService {
   }) {
     _stompClient = StompClient(
       config: StompConfig(
-        url: 'ws://192.168.0.10:8080/ws-stomp', // 👈 본인 서버 주소 확인!
+        url: AppConfig.wsUrl,
         onConnect: (frame) {
           onConnect(); // 연결 성공 시 컨트롤러의 콜백 실행
         },

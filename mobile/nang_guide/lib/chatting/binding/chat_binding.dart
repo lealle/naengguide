@@ -9,6 +9,7 @@ import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/service/auth_api_client.dart';
 import 'package:honbop_mate/login/service/auth_service.dart';
 import 'package:honbop_mate/login/service/google_auth_service.dart';
+import 'package:honbop_mate/core/config/app_config.dart';
 
 class ChatBinding extends Bindings {
   @override
@@ -16,7 +17,7 @@ class ChatBinding extends Bindings {
     // 1. 가장 기초가 되는 저장소와 통신 객체
     Get.put(GetStorage(), permanent: true);
     final dio = Get.put(
-      Dio(BaseOptions(baseUrl: 'http://10.0.2.2:8080/')),
+      Dio(BaseOptions(baseUrl: '${AppConfig.serverUrl}/')),
       permanent: true,
     );
 
