@@ -158,7 +158,7 @@ class _AddressSearchPageState extends State<AddressSearchPage> {
 <body>
     <div id="wrap"></div>
     
-    <script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+    <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
     <script>
         window.addEventListener('load', function() {
             console.log('페이지 로드 완료');
