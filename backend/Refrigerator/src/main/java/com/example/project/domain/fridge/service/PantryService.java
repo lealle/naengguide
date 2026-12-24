@@ -10,6 +10,7 @@ import com.example.project.domain.fridge.domain.PantryItem;
 import com.example.project.domain.fridge.dto.PantryItemDto;
 import com.example.project.domain.fridge.repository.PantryItemRepository;
 
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -81,10 +82,12 @@ public class PantryService {
         pantryItemRepository.save(new PantryItem(userId, trimmedName));
     }
 
+    /** 본인 항목만 삭제한다. 없는 항목과 남의 항목은 똑같이 404 로 답해 번호의 존재를 알리지 않는다. */
     @Transactional
-    public void removePantryItem(Long pantryItemId) {
+    public void removePantryItem(Long userId, Long pantryItemId) {
         PantryItem item = pantryItemRepository.findById(pantryItemId)
-            .orElseThrow(() -> new IllegalArgumentException("PANTRY_ITEM_NOT_FOUND"));
+            .filter(found -> found.getUserId().equals(userId))
+            .orElseThrow(() -> new EntityNotFoundException("항목을 찾을 수 없습니다."));
         item.delete();
     }
 
