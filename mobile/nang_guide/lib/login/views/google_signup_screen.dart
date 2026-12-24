@@ -11,11 +11,13 @@ import 'package:hugeicons/hugeicons.dart';
 /// - 추가 사용자 정보를 입력받는 StatefulWidget
 /// ==============================
 class GoogleSignUpScreen extends StatefulWidget {
+  final String idToken;
   final String email;
   final String displayName;
 
   const GoogleSignUpScreen({
     super.key, // 부모 위젯(Stateless위젯 혹은 StatefulWidget. 여기서는 StatefulWidget을 의미)에 이 위젯의 식별번호인 key를 보냄
+    required this.idToken,
     required this.email,
     required this.displayName,
   });
@@ -206,6 +208,7 @@ class _GoogleSignUpScreenState extends State<GoogleSignUpScreen> {
           : (_selectedGender == '여자' ? 'F' : null);
 
       final registrationData = {
+        'idToken': widget.idToken,
         'email': widget.email,
         'nickname': _nicknameController.text,
         'gender': genderToSend,

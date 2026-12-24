@@ -14,6 +14,8 @@ public class GoogleAuthenticationResponse {
     private String token;
     @JsonProperty("refresh_token")
     private String refreshToken;
+    @JsonProperty("user_id")
+    private Long userId; // 채팅에서 내 메시지를 구분할 때 쓴다
     private boolean newUser; // Indicates if the user was newly registered (renamed from isNewUser)
 
     @JsonProperty("onboarding_survey_completed")
