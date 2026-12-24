@@ -22,6 +22,7 @@ class PostDetailController extends GetxController {
   var isLoading = true.obs;
 
   var isFavorite = false.obs; // 좋아요 상태
+  bool _isJoining = false; // 참여 확인·요청 진행 중 여부
 
   @override
   void onInit() {
@@ -42,7 +43,7 @@ class PostDetailController extends GetxController {
   Future<void> loadDetail() async {
     isLoading.value = true;
     final result = await _gonguService.getLocalGonguRoomDetails(postId!);
-    if (result != null) {
+    if (result is Map<String, dynamic>) {
       postData.value = result;
 
       // DB의 MEET_PLACE_TEXT 컬럼 값이 'meetPlaceText' 키로 들어온다고 가정
@@ -57,7 +58,8 @@ class PostDetailController extends GetxController {
 
   // 좋아요 토글 로직 // 수정요망
   void toggleFavorite() async {
-    final int postId = postData['postId'];
+    final int? postId = postData['postId'];
+    if (postId == null) return; // 상세 정보를 아직 못 받았으면 무시합니다.
 
     // 🎯 서버는 이미 토큰을 통해 '나'를 알고 있고, '글 ID'도 받았습니다.
     // 서버 로직: 테이블에 데이터가 있으면 DELETE, 없으면 INSERT (이미 덕배님이 확인한 로그!)
@@ -82,51 +84,57 @@ class PostDetailController extends GetxController {
   }
 
   // PostDetailController.dart 내부
-  void joinGroupBuy() async {
-    final int postId = postData['postId'];
+  Future<void> joinGroupBuy() async {
+    // 확인창이 떠 있거나 요청을 처리하는 동안 다시 누르면 무시합니다.
+    if (_isJoining) return;
+    final int? postId = postData['postId'];
+    if (postId == null) return; // 상세 정보를 아직 못 받았으면 무시합니다.
 
-    // 1. 사용자에게 확인창 띄우기 (실수로 누를 수 있으니)
-    Get.defaultDialog(
+    _isJoining = true;
+    try {
+      if (await _confirmJoin()) await _joinAndEnterChat(postId);
+    } finally {
+      _isJoining = false;
+    }
+  }
+
+  /// 참여 확인창을 띄우고 "참여"를 눌렀는지 돌려줍니다.
+  Future<bool> _confirmJoin() async {
+    var confirmed = false;
+    await Get.defaultDialog<void>(
       title: "참여 확인",
       middleText: "이 공동구매에 참여하시겠습니까?",
       textConfirm: "참여",
       textCancel: "취소",
       confirmTextColor: Colors.white,
-      onConfirm: () async {
-        Get.back(); // 다이얼로그 닫기
-
-        final success = await _gonguService.joinGonguRoom(postId);
-
-        if (success == true) {
-          // 2-1 성공시 서비스를 호출하고, 채팅방에 참여시키는 로직 추가
-          // 2단계: 채팅방 참여 (서버 500 에러 지점)
-          // 🎯 여기서 터져도 앱이 죽지 않게 try-catch로 감싸야 합니다.
-          try {
-            await _gonguService.MadeGonguRoom(postId);
-
-            await _gonguService.createGonguChattingRoom(postId);
-          } catch (e) {
-            print("❌ 채팅방 생성/참여 실패: $e");
-            // 채팅방은 실패해도 공구 참여는 성공했을 수 있으니 알림 처리
-          }
-
-          // 3. 성공 시 UI 업데이트 (예: 참여 인원 수 +1 하거나 버튼 비활성화)
-          Get.snackbar("성공", "공동구매 참여가 완료되었습니다! 🎉");
-
-          // 데이터 다시 불러와서 인원 수 갱신
-          await loadDetail();
-        } else {
-          try {
-            await _gonguService.MadeGonguRoom(postId);
-            await _gonguService.createGonguChattingRoom(postId);
-          } catch (e) {
-            print("❌ 채팅방 생성/참여 실패: $e");
-            // 채팅방은 실패해도 공구 참여는 성공했을 수 있으니 알림 처리
-          }
-          await loadDetail();
-        }
+      onConfirm: () {
+        if (confirmed) return; // 연달아 눌러 뒤 화면까지 닫히는 것을 막습니다.
+        confirmed = true;
+        // Get.back()은 스낵바가 떠 있으면 스낵바만 닫아서 직접 닫습니다.
+        Get.key.currentState?.pop();
       },
     );
+    return confirmed;
+  }
+
+  /// 참여가 확정된 경우에만 공구 채팅방에 들어갑니다.
+  Future<void> _joinAndEnterChat(int postId) async {
+    final result = await _gonguService.joinGonguRoom(postId);
+
+    if (result.joined) {
+      try {
+        await _gonguService.createGonguChattingRoom(postId);
+        Get.snackbar("성공", result.message);
+      } catch (_) {
+        // 이미 참여한 사용자의 재신청은 서버가 성공으로 답하므로 다시 누르면 입장을 재시도합니다.
+        Get.snackbar("알림", "참여는 완료됐지만 채팅방에 들어가지 못했습니다. 참여하기를 다시 눌러주세요.");
+      }
+    } else {
+      Get.snackbar("알림", result.message);
+    }
+
+    // 데이터 다시 불러와서 인원 수 갱신
+    await loadDetail();
   }
 
   // 🎯 핵심: 주소를 좌표로 변환하는 함수

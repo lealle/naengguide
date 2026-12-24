@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.example.project.domain.fridge.domain.FoodCategory;
 import com.example.project.global.controller.BaseTimeEntity;
 import com.example.project.global.neighborhood.Neighborhood;
@@ -28,6 +30,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "groupbuy_posts")
+@DynamicUpdate // 바뀐 컬럼만 저장. 글 수정이 그 사이 확정된 참여 인원·마감 상태를 옛 값으로 덮어쓰지 않게 한다.
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor // Builder 사용을 위해 추가

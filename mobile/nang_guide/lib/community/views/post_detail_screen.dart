@@ -43,7 +43,7 @@ class PostDetailScreen extends GetView<PostDetailController> {
         final data = controller.postData;
 
         // 이미지를 담을 url 리스트 입니다.
-        final List<dynamic> urls = controller.postData['imageUrls'] ?? '';
+        final List<dynamic> urls = controller.postData['imageUrls'] ?? [];
         String? firstImageUrl = urls.isNotEmpty ? urls[0] : null;
 
         return SingleChildScrollView(

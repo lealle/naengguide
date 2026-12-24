@@ -217,7 +217,6 @@ class PostController extends GetxController {
         print("✅ 드디어 ID 확보 성공: $newPostId");
 
         try {
-          await _gonguService.MadeGonguRoom(newPostId);
           await _gonguService.createGonguChattingRoom(newPostId);
           print("🚀 채팅방 도미노 성공!");
         } catch (e) {
