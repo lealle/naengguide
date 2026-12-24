@@ -1,9 +1,9 @@
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:honbop_mate/core/models/authentication_response.dart';
+import 'package:honbop_mate/core/services/auth_interceptor.dart';
+import 'package:honbop_mate/core/services/server_error.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:dio/dio.dart' as dio;
-import 'package:honbop_mate/routes/app_routes.dart';
 
 /// ---------------------------------------------
 /// Google 로그인 전용 응답 모델
@@ -13,6 +13,7 @@ import 'package:honbop_mate/routes/app_routes.dart';
 class GoogleAuthenticationResponse {
   final String? token;
   final String? refreshToken; // Add refreshToken field
+  final int? userId;
   final bool? newUser;
   final bool? onboardingSurveyCompleted; // 온보딩 설문 완료 여부
   final String? email;
@@ -22,6 +23,7 @@ class GoogleAuthenticationResponse {
   GoogleAuthenticationResponse({
     this.token,
     this.refreshToken,
+    this.userId,
     this.newUser,
     this.onboardingSurveyCompleted,
     this.email,
@@ -33,6 +35,7 @@ class GoogleAuthenticationResponse {
     return GoogleAuthenticationResponse(
       token: json['access_token'] ?? json['token'],
       refreshToken: json['refresh_token'], // Map refresh_token
+      userId: json['user_id'] ?? json['userId'],
       newUser: json['newUser'],
       onboardingSurveyCompleted: json['onboarding_survey_completed'],
       email: json['email'],
@@ -50,76 +53,12 @@ class GoogleAuthenticationResponse {
 class AuthApiClient extends GetxService {
   final dio.Dio _dio =
       Get.find<dio.Dio>(); // Base URL이 http://10.0.2.2:8080/api 로 설정된채로 가져와짐
-  final GetStorage _storage = Get.find<GetStorage>();
   final TokenService _tokenService = Get.find<TokenService>();
 
   @override
   void onInit() {
     super.onInit();
-    _dio.interceptors.add(
-      dio.InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          final token = _tokenService.getAccessToken();
-          if (token != null && options.headers['Authorization'] == null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          print('REQUEST[${options.method}] => PATH: ${options.path}');
-          return handler.next(options);
-        },
-        onResponse: (response, handler) {
-          print(
-            'RESPONSE[${response.statusCode}] => PATH: ${response.requestOptions.path}',
-          );
-          return handler.next(response);
-        },
-        onError: (dio.DioException e, handler) async {
-          print(
-            'ERROR[${e.response?.statusCode}] => PATH: ${e.requestOptions.path}',
-          );
-
-          if (e.response?.statusCode == 401) {
-            // Check if the current request is for refreshing token, if so, do not retry
-            if (e.requestOptions.path != '/v1/auth/refresh-token') {
-              // Note: ensure this path matches your TokenService's refresh endpoint
-              print(
-                'AuthApiClient: 401 Unauthorized. Attempting to refresh token...',
-              );
-              bool refreshed = await _tokenService.refreshToken();
-
-              if (refreshed) {
-                print(
-                  'AuthApiClient: Token refreshed. Retrying original request.',
-                );
-                // Create a new requestOptions with the new token
-                final newAccessToken = _tokenService.getAccessToken();
-                final dio.RequestOptions requestOptions = e.requestOptions;
-                requestOptions.headers['Authorization'] =
-                    'Bearer $newAccessToken';
-
-                // Retry the original request with new token
-                try {
-                  final response = await _dio.fetch(requestOptions);
-                  return handler.resolve(response);
-                } on dio.DioException catch (retryError) {
-                  return handler.next(retryError);
-                }
-              } else {
-                print(
-                  'AuthApiClient: Failed to refresh token. Redirecting to login.',
-                );
-                await _tokenService
-                    .clearTokens(); // Clear tokens if refresh failed
-                Get.offAllNamed(
-                  AppRoutes.LOGIN,
-                ); // Redirect to login selection screen
-                return handler.next(e); // Propagate the error after redirection
-              }
-            }
-          }
-          return handler.next(e);
-        },
-      ),
-    );
+    _dio.interceptors.add(AuthInterceptor(_dio, _tokenService));
   }
 
   /// =================================================
@@ -127,36 +66,24 @@ class AuthApiClient extends GetxService {
   /// - idToken을 백엔드로 전달
   /// - 신규 유저 여부 및 토큰 반환
   /// =================================================
-  Future<GoogleAuthenticationResponse> googleSignIn(String idToken) async {
-    try {
-      final response = await _dio.post(
-        '/auth/google/signin',
-        data: {'idToken': idToken},
-      );
+  Future<GoogleAuthenticationResponse> googleSignIn(String idToken) {
+    return _postGoogle(
+      '/auth/google/signin',
+      {'idToken': idToken},
+      fallback: '구글 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+    );
+  }
 
-      if (response.statusCode == 200) {
-        print('Frontend: Raw backend response: ${response.data}');
-        return GoogleAuthenticationResponse.fromJson(response.data);
-      } else {
-        print('Frontend: Raw backend error response: ${response.data}');
-        return GoogleAuthenticationResponse(
-          error: response.data['error'] ?? 'Unknown error occurred',
-        );
-      }
+  Future<GoogleAuthenticationResponse> _postGoogle(
+    String path,
+    Map<String, dynamic> data, {
+    required String fallback,
+  }) async {
+    try {
+      final response = await _dio.post(path, data: data);
+      return GoogleAuthenticationResponse.fromJson(response.data);
     } on dio.DioException catch (e) {
-      String errorMessage = 'Failed to connect to the server.';
-      if (e.response != null) {
-        errorMessage = e.response?.data['error'] ?? 'Server error occurred.';
-      } else {
-        errorMessage = e.message ?? 'Unknown network error.';
-      }
-      print('DioError in googleSignIn: $errorMessage');
-      return GoogleAuthenticationResponse(error: errorMessage);
-    } catch (e) {
-      print('Unexpected error in googleSignIn: $e');
-      return GoogleAuthenticationResponse(
-        error: 'An unexpected error occurred: $e',
-      );
+      return GoogleAuthenticationResponse(error: serverErrorMessage(e, fallback: fallback));
     }
   }
 
@@ -166,38 +93,12 @@ class AuthApiClient extends GetxService {
   /// =================================================
   Future<GoogleAuthenticationResponse> completeGoogleRegistration(
     Map<String, dynamic> registrationData,
-  ) async {
-    try {
-      final response = await _dio.post(
-        '/auth/google/register-complete',
-        data: registrationData,
-      );
-
-      if (response.statusCode == 200) {
-        return GoogleAuthenticationResponse.fromJson(response.data);
-      } else {
-        return GoogleAuthenticationResponse(
-          error: response.data['error'] ?? 'Unknown error occurred',
-        );
-      }
-    } on dio.DioException catch (e) {
-      String errorMessage = 'Failed to connect to the server for registration.';
-      if (e.response != null) {
-        errorMessage =
-            e.response?.data['error'] ??
-            'Server error occurred during registration.';
-      } else {
-        errorMessage =
-            e.message ?? 'Unknown network error during registration.';
-      }
-      print('DioError in completeGoogleRegistration: $errorMessage');
-      return GoogleAuthenticationResponse(error: errorMessage);
-    } catch (e) {
-      print('Unexpected error in completeGoogleRegistration: $e');
-      return GoogleAuthenticationResponse(
-        error: 'An unexpected error occurred: $e',
-      );
-    }
+  ) {
+    return _postGoogle(
+      '/auth/google/register-complete',
+      registrationData,
+      fallback: '가입에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+    );
   }
 
   /// =================================================
@@ -292,35 +193,24 @@ class AuthApiClient extends GetxService {
   /// 이메일 기반 회원가입 처리
   /// - 성공 시 accessToken 포함 AuthenticationResponse 반환
   /// =================================================
-  Future<AuthenticationResponse> registerWithEmail(
-    Map<String, dynamic> userData,
-  ) async {
+  Future<AuthenticationResponse> registerWithEmail(Map<String, dynamic> userData) {
+    return _postEmail(
+      '/v1/auth/register',
+      userData,
+      fallback: '가입에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+    );
+  }
+
+  Future<AuthenticationResponse> _postEmail(
+    String path,
+    Map<String, dynamic> data, {
+    required String fallback,
+  }) async {
     try {
-      final response = await _dio.post('/v1/auth/register', data: userData);
-      if (response.statusCode == 200) {
-        // Backend returns AuthenticationResponse, which contains accessToken
-        return AuthenticationResponse.fromJson(response.data);
-      }
-      // Handle non-200 success codes if applicable, otherwise a generic error
-      return AuthenticationResponse(error: '회원가입에 실패했습니다.');
+      final response = await _dio.post(path, data: data);
+      return AuthenticationResponse.fromJson(response.data);
     } on dio.DioException catch (e) {
-      String? errorMessage;
-      if (e.response != null && e.response?.data is Map) {
-        // Check if the backend sent a structured error response
-        errorMessage = e.response?.data['error']?.toString();
-      }
-
-      if (e.response?.statusCode == 409) {
-        errorMessage = errorMessage ?? '이미 가입된 이메일 주소입니다.';
-      } else {
-        errorMessage = errorMessage ?? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
-      }
-
-      print('DioError in registerWithEmail: ${e.message ?? errorMessage}');
-      return AuthenticationResponse(error: errorMessage);
-    } catch (e) {
-      print('Unexpected error in registerWithEmail: $e');
-      return AuthenticationResponse(error: '예상치 못한 오류가 발생했습니다: $e');
+      return AuthenticationResponse(error: serverErrorMessage(e, fallback: fallback));
     }
   }
 
@@ -328,71 +218,24 @@ class AuthApiClient extends GetxService {
   /// 이메일 및 비밀번호를 사용한 사용자 인증
   /// - 성공 시 accessToken 포함 AuthenticationResponse 반환
   /// =================================================
-  Future<AuthenticationResponse> authenticate(
-    String email,
-    String password,
-  ) async {
-    try {
-      final response = await _dio.post(
-        '/v1/auth/authenticate',
-        data: {'email': email, 'password': password},
-      );
-      if (response.statusCode == 200) {
-        return AuthenticationResponse.fromJson(response.data);
-      }
-      return AuthenticationResponse(error: '로그인에 실패했습니다.');
-    } on dio.DioException catch (e) {
-      String? errorMessage;
-      if (e.response != null && e.response?.data is Map) {
-        errorMessage = e.response?.data['error']?.toString();
-      }
-
-      if (e.response?.statusCode == 401) {
-        // Unauthorized for invalid credentials
-        errorMessage = errorMessage ?? '이메일 또는 비밀번호가 올바르지 않습니다.';
-      } else {
-        errorMessage = errorMessage ?? '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
-      }
-
-      print('DioError in authenticate: ${e.message ?? errorMessage}');
-      return AuthenticationResponse(error: errorMessage);
-    } catch (e) {
-      print('Unexpected error in authenticate: $e');
-      return AuthenticationResponse(error: '예상치 못한 오류가 발생했습니다: $e');
-    }
+  Future<AuthenticationResponse> authenticate(String email, String password) {
+    return _postEmail(
+      '/v1/auth/authenticate',
+      {'email': email, 'password': password},
+      fallback: '로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+    );
   }
 
-  /// =================================================
-  /// 사용자 로그아웃 처리
-  /// - 백엔드에 로그아웃 요청 후 로컬 토큰 삭제
-  /// =================================================
-  Future<bool> logout() async {
-    try {
-      // 백엔드에 로그아웃 요청. Authorization 헤더는 Dio 인터셉터에서 자동으로 추가됨.
-      final response = await _dio.post('/v1/auth/logout');
-
-      if (response.statusCode == 200) {
-        print('로그아웃 성공. 로컬 토큰 삭제.');
-        await _tokenService.clearTokens(); // 로컬 저장소에서 토큰 삭제
-        return true;
-      } else {
-        print('백엔드 로그아웃 실패: ${response.statusCode}');
-        return false;
-      }
-    } on dio.DioException catch (e) {
-      print('DioError in logout: ${e.response?.statusCode} - ${e.message}');
-      if (e.response?.statusCode == 401) {
-        // 이미 토큰이 만료되었거나 유효하지 않아 401을 받았다면, 로컬 토큰을 삭제하고 로그인 화면으로 이동.
-        print('401 Unauthorized during logout. Clearing local tokens.');
-        await _tokenService.clearTokens();
-        Get.offAllNamed(AppRoutes.LOGIN);
-        return true; // 사용자 입장에서는 로그아웃 처리된 것으로 간주
-      }
-      return false;
-    } catch (e) {
-      print('Unexpected error in logout: $e');
-      return false;
-    }
+  /// 서버에 로그아웃을 알린다. 기기의 로그인 정보는 부르는 쪽이 이미 지웠다.
+  Future<void> logout(String accessToken) async {
+    await _dio.post(
+      '/v1/auth/logout',
+      options: dio.Options(
+        headers: {'Authorization': 'Bearer $accessToken'},
+        sendTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+      ),
+    );
   }
 
   /// 은섭 1.19 추가 API 집컴 백엔드 연결안되서 테스트는 못함 ㅠㅠ

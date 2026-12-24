@@ -31,12 +31,11 @@ class FridgeApiService extends GetxService {
   // ============================================================
   Future<IngredientResolveModel?> resolveIngredient(
     String inputName,
-    int userId,
   ) async {
     try {
       final response = await _dio.post(
         '/fridge/ingredients/resolve',
-        data: {'inputName': inputName, 'userId': userId},
+        data: {'inputName': inputName},
       );
       if (response.statusCode == 200) {
         return IngredientResolveModel.fromJson(response.data);

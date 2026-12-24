@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart%20';
+import 'package:get/get.dart';
 import 'package:honbop_mate/community/controller/community_controller.dart';
 
 void GroupDialog(BuildContext context) {

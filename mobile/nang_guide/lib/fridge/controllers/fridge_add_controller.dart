@@ -35,8 +35,7 @@ class FridgeAddController extends GetxController {
       isResolving.value = true;
       inputName.value = name;
 
-      // 임시로 userId를 1로 설정 (실제 프로젝트의 AuthController에서 가져와야 함)
-      final result = await _apiService.resolveIngredient(name, 1);
+      final result = await _apiService.resolveIngredient(name);
       resolveResult.value = result;
 
       if (result != null) {
@@ -82,7 +81,6 @@ class FridgeAddController extends GetxController {
       isCreating.value = true;
 
       final request = IngredientCreateRequest(
-        userId: 1, // 실제 유저 ID 연동 필요
         inputName: inputName.value,
         itemAliasId: selectedItemAliasId.value,
         itemId: selectedItemId.value,

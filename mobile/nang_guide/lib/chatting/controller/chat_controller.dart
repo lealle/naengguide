@@ -40,9 +40,9 @@ class ChatController extends GetxController {
   }
 
   void _initStompClient() {
-    final token = _tokenService.getAccessToken();
-    if (token == null) return;
+    if (_tokenService.getAccessToken() == null) return;
 
+    final headers = <String, String>{};
     stompClient = StompClient(
       config: StompConfig(
         url: wsUrl,
@@ -55,13 +55,10 @@ class ChatController extends GetxController {
             _subscribeToRoom(room.roomId);
           }
         },
-        // 🔍 [핵심] 서버와 오고 가는 모든 날것의 데이터를 로그로 찍습니다.
-        // 이게 켜져 있어야 SEND 후 MESSAGE가 오는지 확인 가능합니다.
-        onDebugMessage: (log) => print("[STOMP 상세로그] $log"),
-
-        stompConnectHeaders: {
-          'Authorization': 'Bearer $token', // 'Bearer ' 띄어쓰기 확인!
-        },
+        // 끊겨서 다시 연결할 때도 그때의 토큰을 쓴다.
+        beforeConnect: () async =>
+            headers['Authorization'] = 'Bearer ${_tokenService.getAccessToken()}',
+        stompConnectHeaders: headers,
         onStompError: (frame) => print("❌ [STOMP 에러]: ${frame.body}"),
         onWebSocketError: (error) => print("❌ [웹소켓 에러]: $error"),
         onDisconnect: (frame) {
@@ -129,30 +126,6 @@ class ChatController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  // ✅ 초기 로딩 시 모든 방을 실시간 구독 상태로 만듭니다.
-  void _initStompClient2() {
-    final token = _tokenService.getAccessToken(); // 토큰 다시 확인
-    if (token == null) return;
-
-    stompClient = StompClient(
-      config: StompConfig(
-        url: wsUrl,
-        onConnect: (frame) {
-          isConnected.value = true;
-          print("✅ 소켓 연결 성공!"); // 👈 이 로그가 찍혀야 구독 가능
-          for (var room in chatRooms) {
-            _subscribeToRoom(room.roomId);
-          }
-        },
-        stompConnectHeaders: {
-          'Authorization': 'Bearer $token', // 👈 변수명 확인
-        },
-        onStompError: (frame) => print('❌ STOMP 에러: ${frame.body}'),
-      ),
-    );
-    stompClient?.activate();
   }
 
   /// ✅ 실시간 메시지 수신 및 채팅 목록(미리보기) 갱신

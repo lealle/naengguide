@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
+import 'package:honbop_mate/chatting/service/stomp_service.dart';
 import 'package:honbop_mate/core/dialog/welcome_dialog.dart';
+import 'package:honbop_mate/core/navigation/controllers/nav_controller.dart';
+import 'package:honbop_mate/core/models/authentication_response.dart';
 import 'package:honbop_mate/core/services/token_service.dart';
 import 'package:honbop_mate/login/service/auth_api_client.dart';
 import 'package:honbop_mate/login/service/google_auth_service.dart';
@@ -20,12 +24,14 @@ class AuthController extends GetxController {
   late final GoogleAuthService
   _googleAuthService; // late는 나중에 초기화하겠다는 선언. 정리하면 처음 사용할 때 딱 한번만 값을 할당하고, 그 이후엔 절대 바꾸지 않겠다는 의미.
   late final AuthApiClient _authApiClient;
-  late final GetStorage _storage;
   late final TokenService _tokenService;
 
   var isLoading = false
       .obs; // .obs는 GetX의 메소드 - 해당 변수를 관찰하겠다는 뜻. 값이 바뀌면 자신(Obx) 내부에 있는 위젯만 즉시 새로고침
   var errorMessage = ''.obs;
+
+  /// 앱을 켤 때 서버에 닿지 못했다. 첫 화면이 다시 시도 버튼을 보여 준다.
+  final serverUnreachable = false.obs;
 
   @override
   void onInit() {
@@ -36,60 +42,51 @@ class AuthController extends GetxController {
           GoogleAuthService
         >(); // .find 메서드는 이미 메모리에 생성되어 있는 객체(컨트롤러(여기서는 GoogleAuthService 인스턴스))를 찾아서 가져와라라는 뜻의 메서드. Get.find()는 반드시 어딘가에서 Get.put()으로 메모리에 등록이 되어있어야 사용 가능. 인스턴스를 가져왔다는 뜻은 필요할 때 해당 객체의 메서드를 호출할 수 있는 상태가 되었다는 뜻. 일반적으로 Get.put으로 등록된 인스턴스는 앱 종료시까지 살아있음
     _authApiClient = Get.find<AuthApiClient>();
-    _storage = Get.find<GetStorage>();
     _tokenService = Get.find<TokenService>();
+    _tokenService.onSessionExpired = _onSessionExpired;
   }
 
   @override
   void onReady() {
     // onReady() 메서드는 화면이 다 준비되었으니 이제 본격적으로 프로그램을 돌려봐!라는 신호탄 역할. UI 렌더링이 완료된 후 호출됨. (전체적인 흐름 컨트롤러 생성 -> onInit() -> UI렌더링 -> onReady())
     super.onReady();
-    _checkLoginStatus(); // 바로 밑 메서드 호출(자동 로그인 체크 및 화면 이동 시작).
+    checkLoginStatus();
   }
 
-  /// --------------------------------------------------
-  /// 자동 로그인 및 초기 화면 분기 로직
-  ///
-  /// - Access / Refresh Token 존재 여부 확인
-  /// - Refresh Token으로 Access Token 재발급 시도
-  /// - 성공 시 홈 화면 이동
-  /// - 실패 또는 토큰 없음 → 로그인 화면 이동
-  /// --------------------------------------------------
-  Future<void> _checkLoginStatus() async {
-    // accessToken과 refreshToken의 존재 여부 체크
-    final String? accessToken = _tokenService
-        .getAccessToken(); // 로컬 저장소에 저장된 accessToken을 가져옴
-    final String? refreshToken = _tokenService
-        .getRefreshToken(); // 로컬 저장소에 저장된 refreshToken을 가져옴
-
-    if (accessToken != null && refreshToken != null) {
-      // accessToken과 refreshToken이 있다면
-      print('AuthController: Found existing tokens. Attempting auto-login...');
-      // 토큰을 갱신하여 유효성을 확인하고 새로운 액세스 토큰을 발급받으려고 시도
-      bool refreshed = await _tokenService
-          .refreshToken(); // 결과는 bool(백엔드에서의 인증이 성공하면 토큰 재발급 받은 후 저장 및 true 반환 / 실패 또는 만료 시 false 반환 및 모든 토큰 제거)
-
-      if (refreshed) {
-        // 토큰 재발급 완료 시 홈화면으로 이동
-        print(
-          'AuthController: Auto-login successful via token refresh. Navigating to Home.',
-        );
-        Get.offAllNamed(AppRoutes.HOME);
-      } else {
-        // 토큰 재발급 실패(또는 만료) 시 다시 로그인 화면으로 이동
-        print(
-          'AuthController: Token refresh failed. Clearing tokens and navigating to Login Selection.',
-        );
-        await _tokenService.clearTokens();
-        Get.offAllNamed(AppRoutes.LOGIN);
-      }
-    } else {
-      // accessToken과 refreshToken이 없다면 로그인 화면으로 이동
-      print(
-        'AuthController: No existing tokens found. Navigating to Login Selection.',
-      );
+  /// 저장된 로그인으로 시작한다. 서버가 거절할 때만 로그인 화면으로 보내고,
+  /// 서버에 닿지 못하면 로그인 정보를 그대로 두고 다시 시도하게 한다.
+  Future<void> checkLoginStatus() async {
+    serverUnreachable(false);
+    if (_tokenService.getRefreshToken() == null) {
+      await _tokenService.clearTokens();
       Get.offAllNamed(AppRoutes.LOGIN);
+      return;
     }
+
+    switch (await _tokenService.renew()) {
+      case RenewResult.renewed:
+        Get.offAllNamed(AppRoutes.HOME);
+      case RenewResult.unreachable:
+        serverUnreachable(true);
+      case RenewResult.rejected:
+        break; // _onSessionExpired가 로그인 화면으로 보냈다.
+    }
+  }
+
+  void _onSessionExpired() {
+    _leaveSession();
+    Get.snackbar('다시 로그인해 주세요', '로그인이 만료되었습니다.');
+  }
+
+  /// 로그인 화면으로 돌아가면서 이전 사용자의 채팅 연결과 화면 상태를 비운다.
+  void _leaveSession() {
+    if (Get.isRegistered<ChatStompService>()) {
+      Get.find<ChatStompService>().disconnect();
+    }
+    if (Get.isRegistered<NavController>()) {
+      Get.find<NavController>().changeIndex(0);
+    }
+    Get.offAllNamed(AppRoutes.LOGIN);
   }
 
   /// ==================================================
@@ -117,9 +114,6 @@ class AuthController extends GetxController {
 
         if (idToken != null) {
           // idToken이 null이 아닐 때
-          print(
-            'Frontend: Received idToken: $idToken', // idToken을 받았다는 문자열을 idToken과 함께 출력
-          );
           final authResponse = await _authApiClient.googleSignIn(
             idToken,
           ); // authApiClient에 있는 백엔드와 통신하여 구글 로그인을 하는 함수를 (idToken을 매개변수로 하여)호출하여 반환된 결과를 authResponse 변수에 저장
@@ -148,43 +142,30 @@ class AuthController extends GetxController {
             /// -------------------------------
           } else if (authResponse.token != null) {
             // newUser 필드가 false이지만, token이 있다면. 즉, 이미 가입한 사용자 혹은 회원가입을 마친 사용자
-            print(
-              'Frontend: Login successful! JWT Token: ${authResponse.token}',
+            await _tokenService.startSession(
+              accessToken: authResponse.token!,
+              refreshToken: authResponse.refreshToken,
+              userId: authResponse.userId,
             );
-            await _storage.write(
-              'jwt_token',
-              authResponse.token,
-            ); // 로컬 저장소에 저장(키·값 쌍으로 이루어져있고, write메서드로 덮어쓰기 때문에 로컬저장소에 영구저장하더라고 용량이 쌓일 걱정은 없음)
-            await _storage.write('refresh_token', authResponse.refreshToken);
             await _handleLoginSuccess(
               authResponse.onboardingSurveyCompleted ?? false,
               false,
             );
           } else {
-            // This case implies an actual authentication failure for an existing user,
-            // or an unexpected error from the backend for a new user flow.
-            errorMessage(
-              authResponse.error ?? 'Backend authentication failed.',
-            );
-            print(
-              'Frontend: Backend authentication failed: ${authResponse.error}',
-            );
+            errorMessage(authResponse.error ?? '구글 로그인에 실패했습니다.');
           }
 
           /// -------------------------------
           /// 인증 실패 또는 예외 응답
           /// -------------------------------
         } else {
-          errorMessage('Google ID Token is null.');
-          print('Frontend: Google ID Token is null.');
+          errorMessage('구글 계정을 확인하지 못했습니다. 다시 시도해 주세요.');
         }
       } else {
-        errorMessage('Google sign-in failed or user cancelled.');
-        print('Frontend: Google sign-in failed or user cancelled.');
+        errorMessage('구글 로그인을 마치지 못했습니다.');
       }
     } catch (e) {
-      errorMessage('An error occurred during Google sign-in: $e');
-      print('Frontend: Error during Google sign-in: $e');
+      errorMessage('구글 로그인 중 문제가 생겼습니다. 다시 시도해 주세요.');
     } finally {
       isLoading(false);
     }
@@ -207,22 +188,20 @@ class AuthController extends GetxController {
       );
 
       if (authResponse.token != null) {
-        print(
-          'Frontend: Registration complete! JWT Token: ${authResponse.token}',
+        await _tokenService.startSession(
+          accessToken: authResponse.token!,
+          refreshToken: authResponse.refreshToken,
+          userId: authResponse.userId,
         );
-        await _storage.write('jwt_token', authResponse.token);
-        await _storage.write('refresh_token', authResponse.refreshToken);
         await _handleLoginSuccess(
           authResponse.onboardingSurveyCompleted ?? false,
           true,
         );
       } else {
-        errorMessage(authResponse.error ?? 'Registration failed.');
-        print('Frontend: Registration failed: ${authResponse.error}');
+        errorMessage(authResponse.error ?? '가입에 실패했습니다.');
       }
     } catch (e) {
-      errorMessage('An error occurred during registration: $e');
-      print('Frontend: Error during registration: $e');
+      errorMessage('가입 중 문제가 생겼습니다. 다시 시도해 주세요.');
     } finally {
       isLoading(false);
     }
@@ -255,31 +234,30 @@ class AuthController extends GetxController {
   /// ==================================================
   /// 이메일 로그인
   /// ==================================================
-  Future<void> signInWithEmail(String email, String password) async {
+  Future<void> signInWithEmail(String email, String password) {
+    return _signIn(() => _authApiClient.authenticate(email, password), isNewUser: false);
+  }
+
+  Future<void> _signIn(
+    Future<AuthenticationResponse> Function() request, {
+    required bool isNewUser,
+  }) async {
     isLoading(true);
     errorMessage('');
     try {
-      final authResponse = await _authApiClient.authenticate(email, password);
-      if (authResponse.accessToken != null) {
-        await _storage.write('jwt_token', authResponse.accessToken);
-        await _storage.write('refresh_token', authResponse.refreshToken);
-
-        /// 1.22 추가
-        final int savedId = authResponse.userId ?? 1;
-        await _storage.write('userId', savedId);
-
-        print("✅ 로그인 성공 & 유저 ID 저장: $savedId");
-
-        ///
-        await _handleLoginSuccess(
-          authResponse.onboardingSurveyCompleted ?? false,
-          false,
-        );
-      } else {
-        errorMessage(authResponse.error ?? 'Login failed.');
+      final response = await request();
+      if (response.accessToken == null) {
+        errorMessage(response.error ?? '로그인에 실패했습니다.');
+        return;
       }
+      await _tokenService.startSession(
+        accessToken: response.accessToken!,
+        refreshToken: response.refreshToken,
+        userId: response.userId,
+      );
+      await _handleLoginSuccess(response.onboardingSurveyCompleted ?? false, isNewUser);
     } catch (e) {
-      errorMessage('An error occurred during email sign-in: $e');
+      errorMessage('문제가 생겼습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       isLoading(false);
     }
@@ -288,64 +266,25 @@ class AuthController extends GetxController {
   /// ==================================================
   /// 이메일 회원가입
   /// ==================================================
-  Future<void> registerWithEmail(Map<String, dynamic> userData) async {
-    isLoading(true);
-    errorMessage('');
-    try {
-      final authResponse = await _authApiClient.registerWithEmail(userData);
-      if (authResponse.accessToken != null) {
-        await _storage.write('jwt_token', authResponse.accessToken);
-        await _storage.write('refresh_token', authResponse.refreshToken);
-        await _handleLoginSuccess(
-          authResponse.onboardingSurveyCompleted ?? false,
-          true,
-        );
-      } else {
-        errorMessage(authResponse.error ?? 'Registration failed.');
-      }
-    } catch (e) {
-      errorMessage('An error occurred during email registration: $e');
-    } finally {
-      isLoading(false);
-    }
+  Future<void> registerWithEmail(Map<String, dynamic> userData) {
+    return _signIn(() => _authApiClient.registerWithEmail(userData), isNewUser: true);
   }
 
-  /// ==================================================
-  /// 로그아웃 처리
-  /// - 백엔드에 로그아웃 요청
-  /// - Google 계정 로그아웃 (선택적)
-  /// - 저장된 JWT 및 Refresh 토큰 제거
-  /// - 로그인 화면으로 이동
-  /// ==================================================
+  /// 기기의 로그인 정보를 먼저 지운다. 서버에 닿지 못해도 로그아웃된다.
   Future<void> logout() async {
-    isLoading(true);
-    errorMessage('');
+    final accessToken = _tokenService.getAccessToken();
+    await _tokenService.clearTokens();
+    _leaveSession();
 
+    if (accessToken != null) unawaited(_quietly(() => _authApiClient.logout(accessToken)));
+    unawaited(_quietly(_googleAuthService.signOut));
+  }
+
+  Future<void> _quietly(Future<void> Function() action) async {
     try {
-      // 1. 백엔드에 로그아웃 요청
-      bool backendLoggedOut = await _authApiClient.logout();
-
-      if (backendLoggedOut) {
-        print(
-          'AuthController: Backend logout successful, or tokens cleared due to 401. Proceeding with client-side logout.',
-        );
-        // 2. Google 계정 로그아웃 (선택적: Google 로그인으로 들어왔을 경우)
-        await _googleAuthService.signOut();
-
-        // 3. 로컬 토큰 제거 (AuthApiClient.logout()에서 401 처리 시 이미 호출될 수 있으나, 명시적으로 다시 호출하여 확실히 제거)
-        await _tokenService.clearTokens();
-
-        // 4. 로그인 선택 화면으로 이동
-        Get.offAllNamed(AppRoutes.LOGIN);
-      } else {
-        errorMessage('로그아웃에 실패했습니다. 다시 시도해주세요.');
-        print('AuthController: Backend logout failed.');
-      }
+      await action();
     } catch (e) {
-      errorMessage('로그아웃 중 오류가 발생했습니다: $e');
-      print('AuthController: Error during logout: $e');
-    } finally {
-      isLoading(false);
+      print('로그아웃 뒤처리 실패: ${e.runtimeType}');
     }
   }
 
@@ -354,6 +293,6 @@ class AuthController extends GetxController {
   /// - 로컬 스토리지에 JWT 존재 여부로 판단
   /// ==================================================
   bool isLoggedIn() {
-    return _storage.read('jwt_token') != null;
+    return _tokenService.getAccessToken() != null;
   }
 }

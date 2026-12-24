@@ -1,43 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:honbop_mate/routes/app_routes.dart';
+import 'package:honbop_mate/login/controller/auth_controller.dart';
 
-class SplashScreen extends StatefulWidget {
-  SplashScreen({Key? key}) : super(key: key);
-
-  @override
-  _SplashScreenState createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  // 자동로그인 final 함수 들어갈 자리
-
-  @override
-  void initState() {
-    super.initState();
-    _navigateToLoginSelection();
-  }
-
-  Future<void> _navigateToLoginSelection() async {
-    // Future<void>로 변경
-    await Future.delayed(const Duration(seconds: 2), () {}); // 2초 대기
-    // 삼중지문으로 자동로그인 주입 예정
-    if (!mounted) return;
-    Get.offAllNamed(AppRoutes.LOGIN); // 이 줄이 리디렉션을 유발하고 있습니다.
-    // GetX를 사용하여 자동 메인 화면으로 이동
-    // 자동 로그인 성공 시 메인 페이지로 이동
-    // else로 로그인 페이지로 이동 예정
-  }
+/// 첫 화면. 다음 화면으로 옮기는 일은 AuthController가 로그인 확인을 마치고 한다.
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final auth = Get.find<AuthController>();
     return Scaffold(
-      backgroundColor: Colors.white, // 배경색을 로고에 맞춰 설정하거나 투명하게 할 수 있습니다.
-      body: Center(
-        child: Image.asset(
-          'assets/nang_guide.png', // pubspec.yaml에 선언된 로고 이미지 경로
-          width: 500, // 로고 크기 조절
-          height: 500,
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: Center(child: Image.asset('assets/nang_guide.png'))),
+            SizedBox(
+              height: 140,
+              child: Obx(
+                () => auth.serverUnreachable.value
+                    ? Column(
+                        children: [
+                          const Text(
+                            '서버에 연결하지 못했습니다.\n인터넷 연결을 확인해 주세요.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: auth.checkLoginStatus,
+                            child: const Text('다시 시도'),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ],
         ),
       ),
     );
