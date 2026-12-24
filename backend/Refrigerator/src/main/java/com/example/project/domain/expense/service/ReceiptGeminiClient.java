@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.project.global.ai.AiServiceException;
 import com.example.project.domain.expense.dto.ReceiptAnalysisResponse;
 import com.example.project.global.config.OcrClient;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -99,7 +100,7 @@ public class ReceiptGeminiClient {
 
         } catch (Exception e) {
             log.error("영수증 분석 실패: {}", e.getClass().getSimpleName(), e);
-            throw new RuntimeException("Gemini 분석 로직 실패", e);
+            throw new AiServiceException("영수증 분석 실패", e);
         }
     }
 
@@ -127,7 +128,7 @@ public class ReceiptGeminiClient {
         } catch (Exception e) {
             // 원본 응답에는 영수증 내용이 들어 있어 길이만 남긴다.
             log.error("Gemini 응답 JSON 파싱 실패(응답 길이={})", responseStr == null ? 0 : responseStr.length(), e);
-            throw new RuntimeException("JSON 파싱 에러", e);
+            throw new AiServiceException("영수증 분석 응답을 읽지 못함", e);
         }
     }
 }

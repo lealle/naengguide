@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.example.project.domain.fridge.domain.FridgeItem;
 import com.example.project.domain.fridge.dto.RecommendResponse;
 import com.example.project.domain.fridge.repository.FridgeItemRepository;
+import com.example.project.global.ai.AiServiceException;
 import com.example.project.global.ai.GeminiClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -204,7 +205,7 @@ public class RecommendService {
 
             return new RecommendResponse(userId, recipes);
         } catch (Exception e) {
-            throw new RuntimeException("Recommend parse failed: " + e.getMessage(), e);
+            throw new AiServiceException("Recommend parse failed: " + e.getMessage(), e);
         }
     }
 

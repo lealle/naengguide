@@ -2,6 +2,7 @@ package com.example.project.domain.fridge.service;
 
 import com.example.project.domain.fridge.dto.AiItemInfo;
 import com.example.project.domain.fridge.prompt.InferItemPrompt;
+import com.example.project.global.ai.AiServiceException;
 import com.example.project.global.ai.GeminiClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,7 +33,7 @@ public class IngredientInferClient {
             return new AiItemInfo(itemName, expirationDays, categoryName, confidence, notes);
 
         } catch (Exception e) {
-            throw new RuntimeException("Gemini infer failed: " + e.getMessage(), e);
+            throw new AiServiceException("Gemini infer failed: " + e.getMessage(), e);
         }
     }
 }
