@@ -37,7 +37,9 @@ public class RecipeService {
     public RecipeDetailResponse getRecipeDetailWithAiTip(Long recipeId, Users userDetails ) {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new RuntimeException("레시피를 찾을 수 없습니다."));
-        
+
+        if (userDetails == null) return publicDetail(recipe);
+
         Long userId = userDetails.getUserId();
         UserDetail userDetail = userDetailRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
@@ -47,25 +49,9 @@ public class RecipeService {
         // FridgeItemRepository에 이 메서드가 정의되어 있어야 합니다. (아래 2번 참고)
         List<Items> myIngredients = fridgeItemRepository.findItemsByUserIdAndCategory(userId, 1L); // 예: 1L이 INGREDIENT 카테고리 ID일 경우
 
-        List<IngredientDto> ingredientDtos = recipe.getRecipeIngredients().stream()
-                .map(ri -> IngredientDto.builder()
-                        .itemId(ri.getItem() != null ? ri.getItem().getId() : null) // .getId()로 수정
-                        .name(ri.getIngredientName())
-                        .count(ri.getCount())
-                        .quantity(ri.getQuantity())
-                        .unit(ri.getUnit())
-                        .isMandatory(ri.isMandatory())
-                        .build())
-                .collect(Collectors.toList());
-
         String aiPersonalTip = recipeAiClient.generatePersonalTip(recipe, userDetail, myIngredients);
 
-        return RecipeDetailResponse.builder()
-                .recipeId(recipe.getRecipeId())
-                .name(recipe.getName())
-                .imageUrl(recipe.getRecipeImage().getImageUrl())
-                .ingredients(ingredientDtos)
-                .instructions(recipe.getInstructions())
+        return basicInfo(recipe)
                 .personalTip(aiPersonalTip)
                 .matchRate(calculateMatchRate(recipe, myIngredients))
                 .missingIngredients(getMissingIngredients(recipe, myIngredients))
@@ -82,10 +68,26 @@ public class RecipeService {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new RuntimeException("레시피를 찾을 수 없습니다."));
 
-        
+        if (userDetails == null) return publicDetail(recipe);
+
         // FridgeItemRepository에 이 메서드가 정의되어 있어야 합니다. (아래 2번 참고)
         List<Items> myIngredients = fridgeItemRepository.findItemsByUserIdAndCategory(userDetails.getUserId(), 1L); // 예: 1L이 INGREDIENT 카테고리 ID일 경우
 
+        return basicInfo(recipe)
+                .matchRate(calculateMatchRate(recipe, myIngredients))
+                .missingIngredients(getMissingIngredients(recipe, myIngredients))
+                .build();
+    }
+
+    /** 비로그인 응답. 냉장고를 모르므로 matchRate, personalTip 은 null(계산 안 함), 목록은 빈 값으로 둔다. */
+    private RecipeDetailResponse publicDetail(Recipe recipe) {
+        return basicInfo(recipe)
+                .missingIngredients(List.of())
+                .build();
+    }
+
+    /** 사용자와 무관한 공개 기본 정보. 이미지가 없는 레시피는 imageUrl 이 null 이다. */
+    private RecipeDetailResponse.RecipeDetailResponseBuilder basicInfo(Recipe recipe) {
         List<IngredientDto> ingredientDtos = recipe.getRecipeIngredients().stream()
                 .map(ri -> IngredientDto.builder()
                         .itemId(ri.getItem() != null ? ri.getItem().getId() : null) // .getId()로 수정
@@ -97,22 +99,13 @@ public class RecipeService {
                         .build())
                 .collect(Collectors.toList());
 
-
         return RecipeDetailResponse.builder()
                 .recipeId(recipe.getRecipeId())
                 .name(recipe.getName())
-                .imageUrl(recipe.getRecipeImage().getImageUrl())
+                .imageUrl(recipe.getRecipeImage() != null ? recipe.getRecipeImage().getImageUrl() : null)
                 .ingredients(ingredientDtos)
-                .instructions(recipe.getInstructions())
-                .matchRate(calculateMatchRate(recipe, myIngredients))
-                .missingIngredients(getMissingIngredients(recipe, myIngredients))
-                .build();
+                .instructions(recipe.getInstructions());
     }
-    
-    
-    
-    
-    
 
     private void validateAllergy(Recipe recipe, UserDetail userDetail) {
         List<String> userAllergies = userDetail.getAllergies();
