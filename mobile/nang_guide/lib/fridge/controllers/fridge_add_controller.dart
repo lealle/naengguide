@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
+import 'package:honbop_mate/core/services/server_error.dart';
 import 'package:honbop_mate/fridge/controllers/fridge_list_controller.dart';
 import 'package:honbop_mate/fridge/models/ingredient_create_request.dart';
 import 'package:honbop_mate/fridge/models/ingredient_resolve_model.dart';
@@ -36,11 +38,10 @@ class FridgeAddController extends GetxController {
       inputName.value = name;
 
       final result = await _apiService.resolveIngredient(name);
+      _handleResolveLogic(result);
       resolveResult.value = result;
-
-      if (result != null) {
-        _handleResolveLogic(result);
-      }
+    } on DioException catch (e) {
+      Get.snackbar('재료를 찾지 못했습니다', serverErrorMessage(e, fallback: '잠시 후 다시 시도해 주세요.'));
     } finally {
       isResolving.value = false;
     }
@@ -89,15 +90,16 @@ class FridgeAddController extends GetxController {
         purchaseDate: purchaseDate.value,
       );
 
-      final newItem = await _apiService.createFridgeItem(request);
+      final name = displayItemName.value;
+      await _apiService.createFridgeItem(request);
 
-      if (newItem != null) {
-        // 성공 시 목록 컨트롤러를 찾아 리스트를 새로고침합니다.
-        Get.find<FridgeListController>().fetchFridgeItems();
-        Get.back(); // 상세 입력창 닫기
-        Get.back(); // Resolve 결과창 닫기 (메인으로 이동)
-        Get.snackbar('성공', '${displayItemName.value}이(가) 냉장고에 추가되었습니다.');
-      }
+      Get.find<FridgeListController>().fetchFridgeItems();
+      clearFields();
+      Get.back();
+      Get.snackbar('성공', '$name을(를) 냉장고에 넣었습니다.');
+    } on DioException catch (e) {
+      // 입력한 내용은 그대로 두고 다시 누를 수 있게 한다.
+      Get.snackbar('냉장고에 넣지 못했습니다', serverErrorMessage(e, fallback: '잠시 후 다시 시도해 주세요.'));
     } finally {
       isCreating.value = false;
     }

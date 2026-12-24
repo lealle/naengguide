@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
-import 'package:honbop_mate/core/navigation/controllers/nav_controller.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
 import 'package:honbop_mate/login/controller/auth_controller.dart';
 import 'package:honbop_mate/setting/controller/profile_controller.dart';
@@ -14,7 +13,6 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 컨트롤러 등록
-    final controller = Get.put(NavController());
     final profileController = Get.put(ProfileController());
     
     return Scaffold(
@@ -31,27 +29,16 @@ class ProfileScreen extends StatelessWidget {
               // 1. 상단 프로필
               _buildProfileCard(profileController),
               const SizedBox(height: 30),
-              // 2. 설정 섹션 (알림, 로그아웃, 탈퇴)
+              // 2. 설정 섹션
               _buildMenuSection([
-                // 1. 알림: Obx로 감싸서 실시간 상태 반영
-                Obx(
-                  () => _buildMenuItem(
-                    "알림",
-                    trailing: _buildSwitch(controller), // 컨트롤러 전달
-                  ),
-                ),
-                // 2. 로그아웃: onTap 콜백 전달
                 _buildMenuItem(
                   "로그아웃",
                   onTap: () => Get.find<AuthController>().logout(),
                 ),
-                _buildMenuItem("탈퇴"),
               ]),
               const SizedBox(height: 20),
               // 3. 서비스 메뉴 섹션
               _buildMenuSection([
-                _buildMenuItem("냉장고 음식 리스트 보기"),
-                _buildMenuItem("유통기한 확인하기"),
                 _buildMenuItem(
                   "보유 조미료 관리",
                   onTap: () {
@@ -60,9 +47,6 @@ class ProfileScreen extends StatelessWidget {
                     Get.toNamed('/pantry-management');
                   },
                 ),
-                _buildMenuItem("식료품 공구 내 게시글 관리"),
-                _buildMenuItem("내 동네 설정"),
-                _buildMenuItem("관심 목록"), // 관심 목록 = 내가 찜한 것들을 모아둔 곳
               ]),
               const SizedBox(height: 40),
             ],
@@ -128,7 +112,7 @@ Obx(() {
               Get.to(() => ProfileEditScreen());
             },
             child: Text(
-              '정보 수정하기',
+              '사진 바꾸기',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 decoration: TextDecoration.underline,
@@ -174,21 +158,6 @@ Obx(() {
               color: AppColors.textSecondary,
             ),
         onTap: onTap, // 로그아웃 클릭하면 로그인 화면으로 이동하고 스택 제거가 됨
-      ),
-    );
-  }
-
-  // 알림 스위치 위젯 (컨트롤러의 관찰 가능한 변수와 연결되게 수정)
-  Widget _buildSwitch(NavController controller) {
-    return SizedBox(
-      height: 24,
-      width: 48,
-      child: Switch(
-        value: controller.isNotificationOn.value, // 임시 상태값
-        onChanged: (val) {
-          controller.isNotificationOn.value = val;
-        },
-        activeColor: AppColors.accent,
       ),
     );
   }

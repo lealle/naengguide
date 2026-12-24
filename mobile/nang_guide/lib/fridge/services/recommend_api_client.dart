@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:dio/dio.dart' as dio;
+import 'package:honbop_mate/core/services/server_error.dart';
 import 'package:honbop_mate/fridge/models/recipe_model.dart';
 
 class RecommendApiClient extends GetxService {
@@ -11,8 +12,7 @@ class RecommendApiClient extends GetxService {
       return RecommendResponse.fromJson(response.data);
     } on dio.DioException catch (e) {
       // 백엔드에서 던지는 IllegalArgumentException(재료 없음) 등을 처리
-      final errorMessage = e.response?.data['message'] ?? "추천을 가져오지 못했습니다.";
-      throw errorMessage;
+      throw serverErrorMessage(e, fallback: '추천을 가져오지 못했습니다.');
     }
   }
 }

@@ -23,14 +23,11 @@ class FridgeListController extends GetxController {
   Future<void> fetchFridgeItems() async {
     try {
       isLoading.value = true;
-      errorMessage.value = '';
-
       final items = await _apiService.getFridgeItems();
-
+      errorMessage.value = '';
       fridgeItems.assignAll(items); // 새로운 리스트로 교체 및 UI 반응
     } catch (e) {
-      errorMessage.value = '목록을 불러오는 중 오류가 발생했습니다.';
-      print('Fetch Error: $e');
+      errorMessage.value = '재료를 불러오지 못했습니다.';
     } finally {
       isLoading.value = false;
     }

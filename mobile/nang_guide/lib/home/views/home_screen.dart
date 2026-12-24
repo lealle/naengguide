@@ -87,10 +87,11 @@ class HomeScreen extends StatelessWidget {
                 content: Obx(() {
                   // 💡 데이터가 없을 때의 처리
                   if (homeController.topImminentItems.isEmpty) {
-                    return const Center(
+                    final error = homeController.fridgeError;
+                    return Center(
                       child: Text(
-                        '임박한 식재료가 없습니다. ❄️',
-                        style: TextStyle(color: Colors.grey, fontSize: 14),
+                        error.isEmpty ? '임박한 식재료가 없습니다. ❄️' : error,
+                        style: const TextStyle(color: Colors.grey, fontSize: 14),
                       ),
                     );
                   }

@@ -168,11 +168,18 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       return;
     }
 
-    bool isDuplicated = await _apiClient.checkNickname(
+    final isDuplicated = await _apiClient.checkNickname(
       _nicknameController.text,
     );
     if (mounted) {
-      if (isDuplicated) {
+      if (isDuplicated == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('닉네임을 확인하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.')),
+        );
+        setState(() {
+          _isNicknameChecked = false;
+        });
+      } else if (isDuplicated) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('이미 사용 중인 닉네임입니다.')));

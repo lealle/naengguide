@@ -3,6 +3,7 @@
 /// 예: 토큰, 신규 사용자 여부, 메세지, 시간 등등
 
 class ChatMessageResponse {
+  final int? messageId;
   final int? roomId;
   final int? senderId;
   final String? nickname;
@@ -11,6 +12,7 @@ class ChatMessageResponse {
   final DateTime? createdAt;
 
   ChatMessageResponse({
+    this.messageId,
     this.roomId,
     this.senderId,
     this.nickname,
@@ -21,9 +23,10 @@ class ChatMessageResponse {
 
   factory ChatMessageResponse.fromJson(Map<String, dynamic> json) {
     return ChatMessageResponse(
+      messageId: json['messageId'],
       roomId: json['roomId'] ?? 0,
       senderId: json['senderId'] ?? 0,
-      nickname: json['nickname'] ?? '익명',
+      nickname: json['senderNickname'] ?? json['nickname'] ?? '익명',
       content: json['content'] ?? '',
       message: json['message'] ?? json['content'] ?? '', // 둘 다 대응
       createdAt: json['createdAt'] != null

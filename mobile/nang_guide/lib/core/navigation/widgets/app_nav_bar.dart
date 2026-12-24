@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
-import 'package:honbop_mate/login/controller/auth_controller.dart';
 import 'package:honbop_mate/routes/app_routes.dart';
 import 'package:honbop_mate/setting/views/profile_screen.dart';
 
@@ -9,7 +8,6 @@ class AppNavBar extends StatelessWidget implements PreferredSizeWidget {
   final dynamic title;
   final bool centerTitle;
   final bool showLogoutAction; // 로그아웃 아이콘 표시 여부 추가
-  final AuthController authController = Get.find<AuthController>();
 
   AppNavBar({
     Key? key,
@@ -30,12 +28,6 @@ class AppNavBar extends StatelessWidget implements PreferredSizeWidget {
       // 원하는 색상 설정
       actions: [
         IconButton(
-          icon: Icon(Icons.alarm_on),
-          onPressed: () {
-            //  authController.logout();
-          },
-        ),
-        IconButton(
           icon: Icon(Icons.telegram),
           onPressed: () => Get.toNamed(AppRoutes.CHAT_LIST),
         ),
@@ -43,7 +35,6 @@ class AppNavBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           icon: Icon(Icons.settings),
           onPressed: () {
-            //  authController.logout();
             // GetX를 사용하여 내 프로필 화면으로 이동
             Get.to(() => ProfileScreen());
           },

@@ -7,17 +7,9 @@ class PantryApiClient extends GetxService {
 
   /// 1. 조미료 목록 조회 (비어있을 시 백엔드에서 기본값 자동 생성)
   Future<List<PantryItemModel>> fetchPantryItems() async {
-    try {
-      final response = await _dio.get('/fridge/pantry');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data;
-        return data.map((json) => PantryItemModel.fromJson(json)).toList();
-      }
-      return [];
-    } catch (e) {
-      print('조미료 목록 조회 실패: $e');
-      return [];
-    }
+    final response = await _dio.get('/fridge/pantry');
+    final List<dynamic> data = response.data;
+    return data.map((json) => PantryItemModel.fromJson(json)).toList();
   }
 
   /// 2. 새 조미료 추가

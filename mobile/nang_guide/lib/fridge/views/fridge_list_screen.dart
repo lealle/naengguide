@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:honbop_mate/core/design/app_design.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
 import 'package:honbop_mate/core/navigation/widgets/bottom_nav_bar.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/fridge/controllers/fridge_list_controller.dart';
 import 'package:honbop_mate/routes/app_routes.dart';
 
@@ -20,21 +21,23 @@ class FridgeListScreen extends GetView<FridgeListController> {
               return const Center(child: CircularProgressIndicator());
             }
 
+            if (controller.errorMessage.isNotEmpty) {
+              return Column(
+                children: [
+                  LoadFailedNotice(
+                    message: controller.errorMessage.value,
+                    onRetry: controller.fetchFridgeItems,
+                  ),
+                  Expanded(child: _buildList()),
+                ],
+              );
+            }
+
             if (controller.isEmpty) {
               return _buildEmptyState();
             }
 
-            return RefreshIndicator(
-              onRefresh: () => controller.fetchFridgeItems(),
-              child: ListView.builder(
-                padding: AppSpacing.listPadding,
-                itemCount: controller.fridgeItems.length,
-                itemBuilder: (context, index) {
-                  final item = controller.fridgeItems[index];
-                  return _buildFridgeItemCard(item);
-                },
-              ),
-            );
+            return _buildList();
           }),
           Positioned(
             bottom: 36,
@@ -49,6 +52,17 @@ class FridgeListScreen extends GetView<FridgeListController> {
         ],
       ),
       bottomNavigationBar: MyBottomNavigation(),
+    );
+  }
+
+  Widget _buildList() {
+    return RefreshIndicator(
+      onRefresh: () => controller.fetchFridgeItems(),
+      child: ListView.builder(
+        padding: AppSpacing.listPadding,
+        itemCount: controller.fridgeItems.length,
+        itemBuilder: (context, index) => _buildFridgeItemCard(controller.fridgeItems[index]),
+      ),
     );
   }
 

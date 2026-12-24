@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
+import 'package:honbop_mate/core/widgets/load_failed_notice.dart';
 import 'package:honbop_mate/fridge/controllers/pantry_controller.dart';
 
 class PantryManagementScreen extends GetView<PantryController> {
@@ -94,6 +95,16 @@ class PantryManagementScreen extends GetView<PantryController> {
             child: Obx(() {
               if (controller.isLoading.value) {
                 return const Center(child: CircularProgressIndicator());
+              }
+
+              if (controller.errorMessage.isNotEmpty) {
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: LoadFailedNotice(
+                    message: controller.errorMessage.value,
+                    onRetry: controller.fetchPantryItems,
+                  ),
+                );
               }
 
               if (controller.pantryItems.isEmpty) {
