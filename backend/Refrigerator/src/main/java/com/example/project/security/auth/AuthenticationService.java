@@ -48,8 +48,13 @@ public class AuthenticationService {
 	 */
 	public AuthenticationResponse register(RegisterRequest request) {
 
-		// 전달받은 neighborhoodId로 동네 정보 조회
-		Optional<Neighborhood> neighborhood1 = neighborhoodRepository.findById(request.getNeighborhoodId());
+		if (repository.findByEmail(request.getEmail()).isPresent()) {
+			throw new DuplicateEmailException("이미 가입된 이메일 주소입니다. 로그인을 시도해 주세요.");
+		}
+
+		Neighborhood neighborhood = Optional.ofNullable(request.getNeighborhoodId())
+				.flatMap(neighborhoodRepository::findById)
+				.orElseThrow(() -> new IllegalArgumentException("동네를 찾지 못했습니다. 주소를 다시 선택해 주세요."));
 
 		// 회원 엔티티 생성
 		var user = Users.builder().nickname(request.getNickname()).email(request.getEmail())
@@ -57,7 +62,7 @@ public class AuthenticationService {
 				.gender(request.getGender())
 				.age(request.getAge()).zipCode(request.getZipcode()).addressBase(request.getAddressBase())
 				.addressDetail(request.getAddressDetail()).monthlyFoodBudget(request.getMonthlyFoodBudget())
-				.neighborhood(neighborhood1.get()).build();
+				.neighborhood(neighborhood).build();
 
 		try {
 			// 사용자 저장 (여기서 유니크 제약조건 위반 시 예외 발생 가능)

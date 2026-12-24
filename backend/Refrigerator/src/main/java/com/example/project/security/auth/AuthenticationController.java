@@ -14,7 +14,9 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -32,9 +34,14 @@ public class AuthenticationController {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
             AuthenticationResponse.builder().error(ex.getMessage()).build()
         );
-    } catch (Exception e) {
+    } catch (IllegalArgumentException ex) { // 사용자가 고칠 수 있는 입력
         return ResponseEntity.badRequest().body(
-            AuthenticationResponse.builder().error("이미 가입된 이메일 주소입니다. 로그인을 시도해주세요.").build()
+            AuthenticationResponse.builder().error(ex.getMessage()).build()
+        );
+    } catch (Exception e) {
+        log.warn("회원가입 실패", e);
+        return ResponseEntity.badRequest().body(
+            AuthenticationResponse.builder().error("회원가입에 실패했습니다. 입력한 내용을 확인한 뒤 다시 시도해 주세요.").build()
         );
     }
   }
