@@ -2,6 +2,7 @@ package com.example.project.domain.chat.service;
 
 import java.util.Optional;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +13,7 @@ import com.example.project.domain.chat.dto.MemberRole;
 import com.example.project.domain.chat.repository.ChatRoomMemberRepository;
 import com.example.project.domain.chat.repository.ChatRoomRepository;
 import com.example.project.domain.groupbuy.domain.GroupBuyPost;
+import com.example.project.domain.groupbuy.repository.GroupBuyParticipantRepository;
 import com.example.project.domain.groupbuy.repository.GroupBuyPostRepository;
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
@@ -27,6 +29,7 @@ public class ChatRoomService {
     private final ChatRoomMemberRepository chatRoomMemberRepository;
     private final UsersRepository usersRepository;
     private final GroupBuyPostRepository postRepository;
+    private final GroupBuyParticipantRepository participantRepository;
 
     @Transactional
     public Long createPersonalChatRoom(Long userId, Long targetId) {
@@ -72,45 +75,36 @@ public class ChatRoomService {
 
     /**
      * 2. 공구/나눔 전용 채팅방 생성/참가 (GROUP_BUY)
-     * 게시글에서 '채팅하기'를 눌렀을 때 게시글 정보와 연동하여 생성 또는 기존 방에 참가
+     * 게시글에서 '채팅하기'를 눌렀을 때 게시글 정보와 연동하여 생성 또는 기존 방에 참가.
+     * 글 작성자와 참여가 확정된 사용자만 들어갈 수 있다.
      */
     @Transactional
     public Long createGroupBuyChatRoom(Long userId, Long postId) {
         Users user = findUserById(userId);
-        GroupBuyPost post = postRepository.findById(postId)
+        // 동시 입장으로 방이나 멤버가 중복 생성되지 않게 글 행을 잠근다.
+        GroupBuyPost post = postRepository.findByPostIdForUpdate(postId)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
 
-        // 1. 기존 방이 있는지 확인 (같은 postId + GROUP_BUY 타입)
-        Optional<ChatRoom> existingRoom = chatRoomRepository.findByPostPostIdAndType(postId, ChatRoomType.GROUP_BUY);
-        
-        if (existingRoom.isPresent()) {
-            ChatRoom room = existingRoom.get();
-            Long roomId = room.getRoomId();
-            
-            // 2. 이미 참가 중인지 확인
-            boolean alreadyJoined = chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(roomId, userId);
-            if (alreadyJoined) {
-                // 이미 참가 중이면 기존 방 ID 반환
-                return roomId;
-            }
-            
-            // 3. 기존 방에 참가 (PARTICIPANT로 추가)
-            saveChatRoomMember(user, room, MemberRole.PARTICIPANT);
-            return roomId;
+        // 1. 권한 확인
+        boolean isAuthor = post.getUser().getUserId().equals(userId);
+        if (!isAuthor && !participantRepository.existsByUserAndPost(user, post)) {
+            throw new AccessDeniedException("공동구매 참여자만 채팅방에 들어갈 수 있습니다.");
         }
-        
-        // 4. 기존 방이 없으면 새로 생성
-        ChatRoom chatRoom = ChatRoom.builder()
-                .type(ChatRoomType.GROUP_BUY)
-                .post(post)
-                .roomName("[공구] " + post.getTitle())
-                .build();
-        chatRoomRepository.save(chatRoom);
 
-        // 첫 참가자는 OWNER로 등록
-        saveChatRoomMember(user, chatRoom, MemberRole.OWNER);
+        // 2. 기존 방(같은 postId + GROUP_BUY 타입)을 쓰고, 없으면 새로 생성
+        ChatRoom room = chatRoomRepository.findByPostPostIdAndType(postId, ChatRoomType.GROUP_BUY)
+                .orElseGet(() -> chatRoomRepository.save(ChatRoom.builder()
+                        .type(ChatRoomType.GROUP_BUY)
+                        .post(post)
+                        .roomName("[공구] " + post.getTitle())
+                        .build()));
 
-        return chatRoom.getRoomId();
+        // 3. 아직 멤버가 아닐 때만 추가
+        if (!chatRoomMemberRepository.existsByRoomRoomIdAndUserUserId(room.getRoomId(), userId)) {
+            saveChatRoomMember(user, room, isAuthor ? MemberRole.OWNER : MemberRole.PARTICIPANT);
+        }
+
+        return room.getRoomId();
     }
 
     // 방 나가기

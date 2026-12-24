@@ -198,20 +198,36 @@ class GonguService extends GetxService {
   }
 
   /// =================================================
-  /// 공구 방 구독 API 함수
-  /// - api/group-buy
+  /// 공구 참여 API 함수
+  /// - /api/group-buy/{postId}/join
   /// - 헤더에는 인증 토큰 포함 해야됩니다.
   /// - pathVariable : postId // 필수
+  /// - 새 서버 : 200이면 참여 확정(이미 참여 중 포함), 거절은 400 {code, message}
+  /// - 이전 서버 : 거절(정원 마감·본인 글)도 200이라 본문 문장으로만 구분됩니다.
+  ///   그래서 두 서버가 함께 쓰는 확정 문장일 때만 참여로 봅니다.
   /// =================================================
-  Future<bool?> joinGonguRoom(int postId) async {
+  Future<({bool joined, String message})> joinGonguRoom(int postId) async {
     try {
       final response = await _dio.post('/group-buy/$postId/join');
-      return response.statusCode == 200 && response.data == true;
-    } catch (e, stack) {
-      print('❌ joinGonguRoom ERROR');
-      print(e);
-      print(stack);
-      return false;
+      return switch (response.data) {
+        final String message && ('참여 신청이 완료되었습니다.' || '이미 참여 중인 공동구매입니다.') => (
+          joined: true,
+          message: message,
+        ),
+        final String message &&
+            ('모집 인원이 마감되었습니다.' || '본인이 작성한 글에는 참여할 수 없습니다.') =>
+          (joined: false, message: message),
+        _ => (joined: false, message: '참여 결과를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.'),
+      };
+    } on dio.DioException catch (e) {
+      print('❌ joinGonguRoom ERROR: ${e.type} ${e.response?.statusCode}');
+      final body = e.response?.data;
+      return (
+        joined: false,
+        message: body is Map && body['message'] is String
+            ? body['message'] as String
+            : '참여 신청에 실패했습니다. 잠시 후 다시 시도해주세요.',
+      );
     }
   }
 
@@ -295,17 +311,6 @@ class GonguService extends GetxService {
     } catch (e) {
       print('JSON Parsing Error: $e');
       return null;
-    }
-  }
-
-  Future<bool?> MadeGonguRoom(int postId) async {
-    try {
-      final response = await _dio.post('/group-buy/$postId/join');
-      return response.statusCode == 200;
-    } catch (e) {
-      print('❌ joinGonguRoom ERROR');
-      print(e);
-      return false;
     }
   }
 

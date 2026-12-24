@@ -10,6 +10,8 @@ import java.util.stream.Collectors;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.project.domain.fridge.domain.FoodCategory;
@@ -24,6 +26,7 @@ import com.example.project.domain.groupbuy.repository.GroupBuyParticipantReposit
 import com.example.project.domain.groupbuy.repository.GroupBuyPostImageRepository;
 import com.example.project.domain.groupbuy.repository.GroupBuyPostRepository;
 import com.example.project.domain.groupbuy.repository.PostFavoriteRepository;
+import com.example.project.global.exception.CustomException;
 import com.example.project.global.image.ImageUploadResponse;
 import com.example.project.global.image.S3ImageService;
 import com.example.project.global.neighborhood.Neighborhood;
@@ -32,7 +35,9 @@ import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -161,27 +166,30 @@ public class GroupBuyPostService {
     
     
     
+    /**
+     * 공동구매 참여. 정상 반환은 "참여가 확정된 상태"(신규 또는 이미 참여 중)를 뜻하고, 거절은 예외로 알린다.
+     */
     @Transactional
     public String joinGroupBuy(Long userId, Long postId) {
-        // 1. 엔티티 조회
+        // 1. 엔티티 조회. 중복·정원 확인부터 인원 증가까지 다른 신청이 끼어들지 못하게 글 행을 잠근다.
         Users user = usersRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("해당 유저가 존재하지 않습니다."));
-        GroupBuyPost post = postRepository.findByPostId(postId)
+        GroupBuyPost post = postRepository.findByPostIdForUpdate(postId)
                 .orElseThrow(() -> new IllegalArgumentException("해당 게시글이 존재하지 않습니다."));
 
         // 2. 검증: 본인 글 참여 불가
         if (post.getUser().getUserId().equals(userId)) {
-            return "본인이 작성한 글에는 참여할 수 없습니다.";
+            throw new CustomException("본인이 작성한 글에는 참여할 수 없습니다.", "GROUP_BUY_OWN_POST");
         }
 
-        // 3. 검증: 중복 참여 확인
+        // 3. 이미 참여했다면 그대로 성공 (재시도한 사용자가 채팅방에 들어갈 수 있도록)
         if (participantRepository.existsByUserAndPost(user, post)) {
             return "이미 참여 중인 공동구매입니다.";
         }
 
         // 4. 검증: 인원 마감 확인
         if (post.getCurrentParticipants() >= post.getMaxParticipants()) {
-            return "모집 인원이 마감되었습니다.";
+            throw new CustomException("모집 인원이 마감되었습니다.", "GROUP_BUY_FULL");
         }
 
         // 5. 참여 정보 저장
@@ -310,14 +318,39 @@ public class GroupBuyPostService {
         postRepository.delete(post);
     }
     
-    // [UPDATE] 이미지 수정 (기존 거 지우고 새 거 올리기 방식)
-    @Transactional
-    public void updatePostImages(List<MultipartFile> newFiles, Long postId, Users user) {
-        // 1. 기존 이미지 싹 정리 (S3 + DB)
-    	deletePostImagesOnly(postId);
-        
-        // 2. 새로운 이미지 업로드 및 저장 (기존에 만든 savePostImages 재사용)
-    	savePostImages(newFiles, postId, user);
+    /**
+     * [UPDATE] 이미 업로드한 새 이미지로 DB 기록을 교체하고, 기존 S3 파일은 커밋된 뒤에 지운다.
+     * 글 행을 잠근 상태에서 부르므로 여기서 S3를 직접 호출하지 않는다.
+     */
+    private void replacePostImages(GroupBuyPost post, List<ImageUploadResponse> uploads, Users user) {
+        List<GroupBuyPostImage> oldImages = imageRepository.findByPost(post);
+        List<String> oldS3Keys = oldImages.stream().map(img -> img.getImageInfo().getS3Key()).toList();
+
+        imageRepository.deleteAllInBatch(oldImages);
+        for (int i = 0; i < uploads.size(); i++) {
+            imageRepository.save(GroupBuyPostImage.builder()
+                    .res(uploads.get(i))
+                    .post(post)
+                    .user(user)
+                    .sortOrder(i + 1)
+                    .build());
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                oldS3Keys.forEach(key -> deleteOldFile(post.getPostId(), key));
+            }
+        });
+    }
+
+    /** 수정은 이미 커밋됐으므로 파일 정리에 실패해도 요청을 실패로 만들지 않는다. */
+    private void deleteOldFile(Long postId, String s3Key) {
+        try {
+            s3ImageService.delete(s3Key);
+        } catch (RuntimeException e) {
+            log.warn("교체된 공구 이미지 파일 삭제 실패. postId: {}, 원인: {}", postId, e.getClass().getSimpleName());
+        }
     }
     
     /**
@@ -349,19 +382,30 @@ public class GroupBuyPostService {
             throw new AccessDeniedException("본인 게시글만 수정할 수 있습니다.");
         }
 
-        // 1. 글 내용 수정 (더티 체킹). 보내지 않은 값은 유지합니다.
         FoodCategory category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
                     .orElseThrow(() -> new IllegalArgumentException("해당 카테고리가 존재하지 않습니다. categoryId: " + request.getCategoryId()));
         }
+
+        // 1. 새 이미지 업로드. 오래 걸릴 수 있어 글 행을 잠그기 전에 끝냅니다.
+        List<ImageUploadResponse> uploads = files == null ? List.of()
+                : files.stream().map(file -> s3ImageService.upload(file, "groupbuy")).toList();
+
+        // 2. 이미지를 교체할 때만 글 행을 잠가 동시에 들어온 수정의 이미지가 섞이지 않게 합니다.
+        if (!uploads.isEmpty()) {
+            postRepository.findByPostIdForUpdate(postId)
+                    .orElseThrow(() -> new IllegalArgumentException("해당 게시글이 존재하지 않습니다."));
+        }
+
+        // 3. 글 내용 수정 (더티 체킹). 보내지 않은 값은 유지합니다.
         post.updateContent(category, request.getTitle(), request.getDescription(), request.getPriceTotal(),
                 request.getMeetPlaceText(), request.getStartdate(), request.getEnddate(),
                 request.getLat(), request.getLng());
 
-        // 2. 이미지 교체 (기존 이미지 삭제 후 새 이미지 저장)
-        if (files != null && !files.isEmpty()) {
-            updatePostImages(files, postId, user);
+        // 4. 이미지 교체
+        if (!uploads.isEmpty()) {
+            replacePostImages(post, uploads, user);
         }
     }
 

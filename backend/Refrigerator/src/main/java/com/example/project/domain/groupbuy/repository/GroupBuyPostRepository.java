@@ -4,11 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.example.project.domain.groupbuy.domain.GroupBuyPost;
+
+import jakarta.persistence.LockModeType;
 
 
 @Repository
@@ -27,6 +30,11 @@ public interface GroupBuyPostRepository extends JpaRepository<GroupBuyPost, Long
 	
 	
 	Optional<GroupBuyPost> findByPostId(Long postId);
+
+	/** 참여·채팅방 입장을 글 단위로 한 건씩 처리하기 위해 글 행을 잠그고 조회 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT p FROM GroupBuyPost p WHERE p.postId = :postId")
+	Optional<GroupBuyPost> findByPostIdForUpdate(@Param("postId") Long postId);
 
 	@Query("SELECT p FROM GroupBuyPost p WHERE " +
 	           "(:keyword IS NULL OR p.title LIKE %:keyword% OR p.description LIKE %:keyword%) " + 
