@@ -132,6 +132,7 @@ class AuthController extends GetxController {
             print('Frontend: New user. Navigating to GoogleSignUpScreen.');
             Get.offAll(
               () => GoogleSignUpScreen(
+                idToken: idToken, // 가입을 끝낼 때 서버가 이 토큰으로 이메일을 다시 확인한다
                 // 쌓여 있는 모든 화면 지우고 구글 회원가입 위젯(간소화된 회원가입 페이지)으로 이동
                 email: authResponse
                     .email!, // 백엔드에서 반환한 email 필드를 GoogleSignUpScreen 위젯에 있는 생성자의 매개변수로 전달

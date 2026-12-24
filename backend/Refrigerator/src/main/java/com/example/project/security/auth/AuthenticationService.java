@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -102,6 +103,11 @@ public class AuthenticationService {
 	 * 일반 로그인 처리 (이메일 + 비밀번호)
 	 */
 	public AuthenticationResponse authenticate(AuthenticationRequest request) {
+
+		// 구글로 가입한 계정의 구분값은 비밀번호로 쓸 수 없다
+		if (GoogleAccountMarker.VALUE.equals(request.getPassword())) {
+			throw new BadCredentialsException("password is not allowed");
+		}
 
 		// Spring Security 인증 처리
 		authenticationManager
