@@ -1,7 +1,6 @@
 package com.example.project.member.service;
 
 import java.security.Principal;
-import java.time.LocalDate;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,30 +34,6 @@ public class UsersService {
         return repository.existsByNickname(nickname);
     }
     
-    // ================================
-    // ❗ 3) 회원 탈퇴 (soft delete)
-    // ================================
-    public void deleteUser(Principal principal) {
-        Users user = repository.findByEmail(principal.getName())
-                .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
-
-        user.setDelflag("Y");
-        user.setDeletedate(LocalDate.now());
-        repository.save(user);
-    }
-
-    // ================================
-    // ❗ 4) 회원 복구
-    // ================================
-    public void restoreUser(Principal principal) {
-        Users user = repository.findByEmail(principal.getName())
-                .orElseThrow(() -> new RuntimeException("유저 정보를 찾을 수 없습니다."));
-
-        user.setDelflag("N");
-        user.setDeletedate(null);
-        repository.save(user);
-    }
-
     // ================================
     // ❗❗❗ 수정 금지 — 원본 그대로 유지 ❗❗❗
     // ================================

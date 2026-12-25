@@ -41,6 +41,8 @@ import lombok.NoArgsConstructor;
 @Table(name = "USERS")
 public class Users implements UserDetails {
 
+    public static final String WITHDRAWN_NICKNAME = "탈퇴한 사용자";
+
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "seq_user_id_gen")
     @SequenceGenerator(
@@ -121,6 +123,25 @@ public class Users implements UserDetails {
         this.profileImage = null;
     }
     
+    /** 탈퇴. 다른 사람의 화면에 남는 글과 대화가 가리킬 빈 껍데기만 두고, 이메일은 다시 가입할 수 있게 비운다. */
+    public void withdraw(String unusedEmail, String unusablePassword) {
+        email = unusedEmail;
+        password = unusablePassword;
+        nickname = WITHDRAWN_NICKNAME;
+        delflag = "Y";
+        deletedate = LocalDate.now();
+        gender = null;
+        age = null;
+        zipCode = null;
+        addressBase = null;
+        addressDetail = null;
+        address = null;
+        neighborhood = null;
+        monthlyFoodBudget = null;
+        fcmToken = null;
+        profileImage = null;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority(role.name()));

@@ -187,8 +187,8 @@ public class GroupBuyPostService {
             return "이미 참여 중인 공동구매입니다.";
         }
 
-        // 4. 검증: 인원 마감 확인
-        if (post.getCurrentParticipants() >= post.getMaxParticipants()) {
+        // 4. 검증: 인원 마감 확인 (작성자가 탈퇴한 글은 자리가 남아도 닫혀 있다)
+        if ("CLOSED".equals(post.getStatus()) || post.getCurrentParticipants() >= post.getMaxParticipants()) {
             throw new CustomException("모집 인원이 마감되었습니다.", "GROUP_BUY_FULL");
         }
 

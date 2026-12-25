@@ -88,6 +88,13 @@ public class GroupBuyPost extends BaseTimeEntity {
         this.currentParticipants++;
     }
 
+    /** 참여자가 빠졌다. 작성자는 그대로이므로 정원이 차서 닫혔던 글은 다시 연다. */
+    public void participantLeft() {
+        boolean wasFull = currentParticipants >= maxParticipants;
+        currentParticipants--;
+        if (wasFull && user.isEnabled()) status = "OPEN";
+    }
+
     // 상태 변경 메서드
     public void updateStatus(String status) {
         this.status = status;

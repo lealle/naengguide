@@ -280,6 +280,14 @@ class AuthController extends GetxController {
     unawaited(_quietly(_googleAuthService.signOut));
   }
 
+  /// 탈퇴한다. 서버가 거절하면 로그인을 그대로 두고 DioException을 던진다.
+  Future<void> withdraw({String? password}) async {
+    await _authApiClient.withdraw(password: password);
+    await _tokenService.clearTokens();
+    _leaveSession();
+    unawaited(_quietly(_googleAuthService.signOut));
+  }
+
   Future<void> _quietly(Future<void> Function() action) async {
     try {
       await action();
