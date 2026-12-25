@@ -36,9 +36,11 @@ class _WithdrawalDialogState extends State<WithdrawalDialog> {
     } on dio.DioException catch (e) {
       if (!mounted) return;
       final data = e.response?.data;
-      final askPassword = !_needsPassword && data is Map && data['code'] == 'PASSWORD_REQUIRED';
+      final code = data is Map ? data['code'] : null;
+      final askPassword = !_needsPassword && code == 'PASSWORD_REQUIRED';
       setState(() {
         _busy = false;
+        if (code == 'PASSWORD_MISMATCH') _password.clear();
         if (askPassword) {
           _needsPassword = true;
         } else {
@@ -73,7 +75,7 @@ class _WithdrawalDialogState extends State<WithdrawalDialog> {
                 controller: _password,
                 obscureText: true,
                 autofocus: true,
-                enabled: !_busy,
+                readOnly: _busy,
                 decoration: const InputDecoration(labelText: '비밀번호'),
               ),
             ],

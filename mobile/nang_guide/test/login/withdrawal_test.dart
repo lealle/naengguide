@@ -94,6 +94,9 @@ void main() {
     await tester.tap(find.text('탈퇴하기'));
     await settle(tester);
     expect(find.text('비밀번호가 맞지 않습니다.'), findsOneWidget);
+    // 칸을 다시 누르거나 지우지 않고 바로 고쳐 쓸 수 있다.
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
     expect(GetStorage().read('refresh_token'), 'refresh');
 
     server.on(withdraw, 200, '회원 탈퇴 처리되었습니다.');
