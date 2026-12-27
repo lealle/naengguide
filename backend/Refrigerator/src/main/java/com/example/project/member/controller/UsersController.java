@@ -17,7 +17,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.example.project.member.domain.Users;
 import com.example.project.member.dto.UserResponseDto;
+import com.example.project.member.dto.WithdrawalRequest;
 import com.example.project.member.service.UsersService;
+import com.example.project.member.service.WithdrawalService;
 import com.example.project.security.user.ChangePasswordRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class UsersController {
 
     private final UsersService service;
+    private final WithdrawalService withdrawalService;
 
 
     // =========================
@@ -46,18 +49,10 @@ public class UsersController {
     // 4) 회원 탈퇴
     // =========================
     @PostMapping("/delete")
-    public ResponseEntity<String> deleteUser(Principal principal) {
-        service.deleteUser(principal);
+    public ResponseEntity<String> deleteUser(@AuthenticationPrincipal Users user,
+            @RequestBody(required = false) WithdrawalRequest request) {
+        withdrawalService.withdraw(user.getUserId(), request == null ? null : request.password());
         return ResponseEntity.ok("회원 탈퇴 처리되었습니다.");
-    }
-
-    // =========================
-    // 5) 회원 복구
-    // =========================
-    @PostMapping("/restore")
-    public ResponseEntity<String> restoreUser(Principal principal) {
-        service.restoreUser(principal);
-        return ResponseEntity.ok("회원 상태가 복구되었습니다.");
     }
 
     /**

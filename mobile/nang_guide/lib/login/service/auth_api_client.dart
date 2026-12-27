@@ -280,28 +280,11 @@ class AuthApiClient extends GetxService {
 
   /// =================================================
   /// 회원 탈퇴
-  /// - 백엔드에 탈퇴 요청 후 실제 데이터는 삭제 되지않음
+  /// - 서버가 바로 처리하고 되돌릴 수 없다. 거절하면 DioException을 던진다
+  /// - 비밀번호가 있는 계정에서 [password]를 빼면 PASSWORD_REQUIRED로 거절한다
   /// =================================================
-  Future<bool> deleteAccount() async {
-    try {
-      final response = await _dio.post('/v1/auth/delete');
-
-      if (response.statusCode == 200) {
-        print('회원 탈퇴 성공');
-        return true;
-      } else {
-        print('회원 탈퇴 실패: ${response.statusCode}');
-        return false;
-      }
-    } on dio.DioException catch (e) {
-      print(
-        'DioError in deleteAccount: ${e.response?.statusCode} - ${e.message}',
-      );
-      return false;
-    } catch (e) {
-      print('Unexpected error in deleteAccount: $e');
-      return false;
-    }
+  Future<void> withdraw({String? password}) async {
+    await _dio.post('/user/delete', data: password == null ? null : {'password': password});
   }
 
   /// =================================================

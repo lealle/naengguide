@@ -6,6 +6,7 @@ import 'package:honbop_mate/core/navigation/widgets/app_nav_bar.dart';
 import 'package:honbop_mate/login/controller/auth_controller.dart';
 import 'package:honbop_mate/setting/controller/profile_controller.dart';
 import 'package:honbop_mate/setting/views/profile_edit_screen.dart';
+import 'package:honbop_mate/setting/views/withdrawal_dialog.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -48,6 +49,16 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
               ]),
+              TextButton(
+                onPressed: () => Get.dialog(const WithdrawalDialog(), barrierDismissible: false),
+                child: Text(
+                  '회원 탈퇴',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
               const SizedBox(height: 40),
             ],
           ),
