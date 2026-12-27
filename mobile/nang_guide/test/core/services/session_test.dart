@@ -62,7 +62,7 @@ void main() {
   for (final status in [500, 404]) {
     test('재발급이 $status이면 로그인 정보를 지우지 않는다', () async {
       await start();
-      Get.put(GonguService()); // 같은 Dio에 예전 401 처리가 하나 더 걸려 있다
+      Get.put(GonguService()); // 같은 Dio를 쓰는 서비스가 있어도 결과가 같다
       server.on(refresh, status, {'message': '오류'});
 
       expect(await openFridge(), 401);

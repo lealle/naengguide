@@ -3,88 +3,17 @@ import 'dart:io';
 
 import 'package:get/get.dart';
 import 'package:dio/dio.dart' as dio;
-import 'package:honbop_mate/core/services/token_service.dart';
-import 'package:honbop_mate/routes/app_routes.dart';
 
 /// ---------------------------------------------
 /// 공구 서비스
 /// - 공구 관련 API 호출 담당
-/// - 토큰 자동 갱신 인터셉터 포함
+/// - 토큰 첨부와 401 재발급은 공통 Dio의 AuthInterceptor가 맡는다
 /// ---------------------------------------------
 class GonguService extends GetxService {
   final dio.Dio _dio =
       Get.find<dio.Dio>(); // Base URL이 http://10.0.2.2:8080/api 로 설정된채로 가져와짐
-  final TokenService _tokenService = Get.find<TokenService>();
 
   var isLoading = false.obs;
-  @override
-  void onInit() {
-    super.onInit();
-    _dio.interceptors.add(
-      dio.InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          final token = _tokenService.getAccessToken();
-          if (token != null && options.headers['Authorization'] == null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          print('REQUEST[${options.method}] => PATH: ${options.path}');
-          return handler.next(options);
-        },
-        onResponse: (response, handler) {
-          print(
-            'RESPONSE[${response.statusCode}] => PATH: ${response.requestOptions.path}',
-          );
-          return handler.next(response);
-        },
-        onError: (dio.DioException e, handler) async {
-          print(
-            'ERROR[${e.response?.statusCode}] => PATH: ${e.requestOptions.path}',
-          );
-
-          if (e.response?.statusCode == 401) {
-            // Check if the current request is for refreshing token, if so, do not retry
-            if (e.requestOptions.path != '/v1/auth/refresh-token') {
-              // Note: ensure this path matches your TokenService's refresh endpoint
-              print(
-                'AuthApiClient: 401 Unauthorized. Attempting to refresh token...',
-              );
-              bool refreshed = await _tokenService.refreshToken();
-
-              if (refreshed) {
-                print(
-                  'AuthApiClient: Token refreshed. Retrying original request.',
-                );
-                // Create a new requestOptions with the new token
-                final newAccessToken = _tokenService.getAccessToken();
-                final dio.RequestOptions requestOptions = e.requestOptions;
-                requestOptions.headers['Authorization'] =
-                    'Bearer $newAccessToken';
-
-                // Retry the original request with new token
-                try {
-                  final response = await _dio.fetch(requestOptions);
-                  return handler.resolve(response);
-                } on dio.DioException catch (retryError) {
-                  return handler.next(retryError);
-                }
-              } else {
-                print(
-                  'AuthApiClient: Failed to refresh token. Redirecting to login.',
-                );
-                await _tokenService
-                    .clearTokens(); // Clear tokens if refresh failed
-                Get.offAllNamed(
-                  AppRoutes.LOGIN,
-                ); // Redirect to login selection screen
-                return handler.next(e); // Propagate the error after redirection
-              }
-            }
-          }
-          return handler.next(e);
-        },
-      ),
-    );
-  }
 
   /// =================================================
   /// 공구 방 생성하는 API 함수
