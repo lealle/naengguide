@@ -1,5 +1,6 @@
 package com.example.project.security.auth;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,4 +26,8 @@ public class AuthenticationResponse {
     private Boolean onboardingSurveyCompleted; // 온보딩 설문 완료 여부
 
     private String error;
+
+    /** 앱이 실패 이유에 따라 다르게 처리할 때 쓰는 값 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String code;
 }

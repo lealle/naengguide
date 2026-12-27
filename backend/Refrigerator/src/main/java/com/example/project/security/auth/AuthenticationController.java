@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.project.global.exception.CustomException;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,10 @@ public class AuthenticationController {
     } catch (DuplicateEmailException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
             AuthenticationResponse.builder().error(ex.getMessage()).build()
+        );
+    } catch (CustomException ex) { // 인증하지 않은 이메일, 잘못된 형식
+        return ResponseEntity.badRequest().body(
+            AuthenticationResponse.builder().error(ex.getMessage()).code(ex.getCode()).build()
         );
     } catch (IllegalArgumentException ex) { // 사용자가 고칠 수 있는 입력
         return ResponseEntity.badRequest().body(

@@ -14,3 +14,9 @@ String serverErrorMessage(DioException e, {required String fallback}) {
   }
   return fallback;
 }
+
+/// 서버가 실패 이유로 보낸 `code`. 없으면 null이다.
+String? serverErrorCode(DioException e) {
+  final data = e.response?.data;
+  return data is Map ? data['code'] as String? : null;
+}

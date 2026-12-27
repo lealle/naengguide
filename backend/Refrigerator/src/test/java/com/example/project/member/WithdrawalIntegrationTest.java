@@ -183,6 +183,7 @@ class WithdrawalIntegrationTest {
         assertThat(count("pantry_items", "user_id", me)).isZero();
         assertThat(count("pantry_items", "user_id", other)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from email_auth where email = ?", Long.class, me.email())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from signup_tickets where email = ?", Long.class, me.email())).isZero();
     }
 
     // ---------- 공동구매 ----------
@@ -372,6 +373,7 @@ class WithdrawalIntegrationTest {
         jdbc.update("insert into recommendation_logs(input_snapshot, user_id, recipe_id) "
                 + "values ('입력', ?, (select max(recipe_id) from recipes))", id);
         jdbc.update("insert into email_auth(email, auth_code, expiration_time) values (?, '123456', current_timestamp)", login.email());
+        jdbc.update("insert into signup_tickets(email, token_hash, expires_at) values (?, 'hash', current_timestamp)", login.email());
     }
 
     private long count(String table, String column, Login login) {

@@ -45,9 +45,10 @@ class GoogleAuthenticationResponse {
   }
 }
 
-/// 이메일 인증번호 확인 결과. 맞으면 [error]가 null이다.
+/// 이메일 인증번호 확인 결과. 맞으면 [signupToken]이 있고 [error]가 null이다.
+/// [signupToken]은 가입 요청에 `emailToken`으로 함께 보내야 한다.
 /// [needsNewCode]면 여러 번 틀려 지금 번호로는 더 확인할 수 없다.
-typedef EmailCodeCheck = ({String? error, bool needsNewCode});
+typedef EmailCodeCheck = ({String? signupToken, String? error, bool needsNewCode});
 
 /// ---------------------------------------------
 /// 인증/회원 관련 API 통신을 담당하는 Client
@@ -129,15 +130,17 @@ class AuthApiClient extends GetxService {
         '/auth/email-verify',
         queryParameters: {'email': email, 'code': code},
       );
+      final signupToken = response.data['signupToken'] as String?;
       return (
-        error: response.data == true ? null : '인증번호가 일치하지 않습니다.',
+        signupToken: signupToken,
+        error: signupToken == null ? '인증번호가 일치하지 않습니다.' : null,
         needsNewCode: false,
       );
     } on dio.DioException catch (e) {
-      final data = e.response?.data;
       return (
+        signupToken: null,
         error: serverErrorMessage(e, fallback: '인증번호를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'),
-        needsNewCode: data is Map && data['code'] == 'CODE_ATTEMPTS_EXCEEDED',
+        needsNewCode: serverErrorCode(e) == 'CODE_ATTEMPTS_EXCEEDED',
       );
     }
   }
@@ -209,7 +212,10 @@ class AuthApiClient extends GetxService {
       final response = await _dio.post(path, data: data);
       return AuthenticationResponse.fromJson(response.data);
     } on dio.DioException catch (e) {
-      return AuthenticationResponse(error: serverErrorMessage(e, fallback: fallback));
+      return AuthenticationResponse(
+        error: serverErrorMessage(e, fallback: fallback),
+        code: serverErrorCode(e),
+      );
     }
   }
 

@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
 @Builder
@@ -17,6 +18,10 @@ public class RegisterRequest {
 	  private String nickname;
 	  private String email;
 	  private String password;
+
+	  /** 이메일 인증에 성공했을 때 받은 확인값 */
+	  @ToString.Exclude
+	  private String emailToken;
 	  
 	  // 새로 추가된 필드들 (DB 스키마 반영)
 	  private String gender; // M or F

@@ -1,5 +1,6 @@
 package com.example.project.security.auth;
 
+import com.example.project.global.email.EmailAddress;
 import com.example.project.global.neighborhood.Neighborhood;
 import com.example.project.global.neighborhood.NeighborhoodRepository;
 import com.example.project.member.domain.Users;
@@ -42,13 +43,19 @@ public class AuthenticationService {
 	private final AuthenticationManager authenticationManager;
 	private final RestTemplate restTemplate; // RestTemplate을 빈으로 주입받아 사용
 	private final NeighborhoodRepository neighborhoodRepository;
+	private final SignupVerificationService signupVerification;
 
 	/**
-	 * 회원가입 처리
+	 * 회원가입 처리. 이메일을 인증하고 받은 확인값이 있어야 한다.
 	 */
 	public AuthenticationResponse register(RegisterRequest request) {
+		String email = EmailAddress.require(request.getEmail());
+		return signupVerification.useTicket(email, request.getEmailToken(), () -> createMember(request, email));
+	}
 
-		if (repository.findByEmail(request.getEmail()).isPresent()) {
+	private AuthenticationResponse createMember(RegisterRequest request, String email) {
+
+		if (findMember(request.getEmail()).isPresent()) {
 			throw new DuplicateEmailException("이미 가입된 이메일 주소입니다. 로그인을 시도해 주세요.");
 		}
 
@@ -57,7 +64,7 @@ public class AuthenticationService {
 				.orElseThrow(() -> new IllegalArgumentException("동네를 찾지 못했습니다. 주소를 다시 선택해 주세요."));
 
 		// 회원 엔티티 생성
-		var user = Users.builder().nickname(request.getNickname()).email(request.getEmail())
+		var user = Users.builder().nickname(request.getNickname()).email(email)
 				.password(passwordEncoder.encode(request.getPassword()))
 				.gender(request.getGender())
 				.age(request.getAge()).zipCode(request.getZipcode()).addressBase(request.getAddressBase())
@@ -67,6 +74,7 @@ public class AuthenticationService {
 		try {
 			// 사용자 저장 (여기서 유니크 제약조건 위반 시 예외 발생 가능)
 			var savedUser = repository.save(user);
+			repository.flush(); // 확인값과 함께 커밋되므로, 겹치는 이메일은 여기서 알아내 이유를 알린다
 
 			// JWT 토큰 및 리프레시 토큰 생성
 			var jwtToken = jwtService.generateToken(user);
@@ -106,6 +114,13 @@ public class AuthenticationService {
 		}
 	}
 
+	/** 예전에는 이메일을 적은 그대로 저장했다. 적은 주소로 먼저 찾고, 없으면 지금 저장하는 모양으로 찾는다. */
+	private Optional<Users> findMember(String typedEmail) {
+		if (typedEmail == null) return Optional.empty();
+		return repository.findByEmail(typedEmail)
+				.or(() -> repository.findByEmail(EmailAddress.normalize(typedEmail)));
+	}
+
 	/**
 	 * 일반 로그인 처리 (이메일 + 비밀번호)
 	 */
@@ -117,11 +132,11 @@ public class AuthenticationService {
 		}
 
 		// Spring Security 인증 처리
-		authenticationManager
-				.authenticate(new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
+		String email = findMember(request.getEmail()).map(Users::getEmail).orElse(request.getEmail());
+		authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.getPassword()));
 
 		// 인증 성공 시 사용자 조회
-		var user = repository.findByEmail(request.getEmail()).orElseThrow();
+		var user = repository.findByEmail(email).orElseThrow();
 
 		// JWT 및 Refresh Token 생성
 		var jwtToken = jwtService.generateToken(user);

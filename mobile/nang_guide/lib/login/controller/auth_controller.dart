@@ -238,7 +238,8 @@ class AuthController extends GetxController {
     return _signIn(() => _authApiClient.authenticate(email, password), isNewUser: false);
   }
 
-  Future<void> _signIn(
+  /// 서버의 답을 돌려준다. 답을 처리하다 문제가 생기면 null이다.
+  Future<AuthenticationResponse?> _signIn(
     Future<AuthenticationResponse> Function() request, {
     required bool isNewUser,
   }) async {
@@ -248,7 +249,7 @@ class AuthController extends GetxController {
       final response = await request();
       if (response.accessToken == null) {
         errorMessage(response.error ?? '로그인에 실패했습니다.');
-        return;
+        return response;
       }
       await _tokenService.startSession(
         accessToken: response.accessToken!,
@@ -256,8 +257,10 @@ class AuthController extends GetxController {
         userId: response.userId,
       );
       await _handleLoginSuccess(response.onboardingSurveyCompleted ?? false, isNewUser);
+      return response;
     } catch (e) {
       errorMessage('문제가 생겼습니다. 잠시 후 다시 시도해 주세요.');
+      return null;
     } finally {
       isLoading(false);
     }
@@ -266,7 +269,7 @@ class AuthController extends GetxController {
   /// ==================================================
   /// 이메일 회원가입
   /// ==================================================
-  Future<void> registerWithEmail(Map<String, dynamic> userData) {
+  Future<AuthenticationResponse?> registerWithEmail(Map<String, dynamic> userData) {
     return _signIn(() => _authApiClient.registerWithEmail(userData), isNewUser: true);
   }
 
