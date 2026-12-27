@@ -5,6 +5,7 @@ class AuthenticationResponse {
   final String? nickname; // 닉네임 필드 추가
   final bool? onboardingSurveyCompleted;
   final String? error; // For error handling from API client
+  final String? code; // 실패 이유에 따라 다르게 처리할 때 쓰는 값
   final int? neighborhoodId; // 지역코드를 저장하기 위해서 필드를 추가했습니다. 01.22 << get 수월하기 위해서
 
   AuthenticationResponse({
@@ -15,6 +16,7 @@ class AuthenticationResponse {
     this.onboardingSurveyCompleted,
     this.neighborhoodId, // 마찬가지로 지역코드 추가 01.22
     this.error, // Added error field for consistency in API client responses
+    this.code,
   });
 
   factory AuthenticationResponse.fromJson(Map<String, dynamic> json) {

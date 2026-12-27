@@ -42,9 +42,12 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
   bool _isVerificationCodeSent = false;
-  bool _isVerified = false;
   bool _isNicknameChecked = false;
   bool _isTimerRunning = false;
+
+  /// 이메일을 인증하고 받은 확인값. 가입 요청에 함께 보낸다.
+  String? _signupToken;
+  bool get _isVerified => _signupToken != null;
 
   /// 이메일 인증 타이머 관련 상태
   int _timerSeconds = 180; // 3 minutes
@@ -137,7 +140,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
     if (result.error == null || result.needsNewCode) {
       _timer?.cancel();
       setState(() {
-        _isVerified = result.error == null;
+        _signupToken = result.signupToken;
         _isTimerRunning = false;
       });
     }
@@ -267,6 +270,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       final userData = {
         'nickname': _nicknameController.text,
         'email': _emailController.text,
+        'emailToken': _signupToken,
         'password': _passwordController.text,
         'gender': genderToSend,
         'age': int.tryParse(_ageController.text),
@@ -277,8 +281,15 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
         'neighborhoodId': _selectedNeighborhoodId,
       };
 
-      await _authController.registerWithEmail(userData);
+      final response = await _authController.registerWithEmail(userData);
 
+      // 인증한 지 오래돼 확인값이 만료됐다. 적은 내용은 두고 이메일만 다시 인증하게 한다.
+      if (response?.code == 'EMAIL_NOT_VERIFIED' && mounted) {
+        setState(() {
+          _signupToken = null;
+          _verificationCodeController.clear();
+        });
+      }
       if (_authController.errorMessage.isNotEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_authController.errorMessage.value)),

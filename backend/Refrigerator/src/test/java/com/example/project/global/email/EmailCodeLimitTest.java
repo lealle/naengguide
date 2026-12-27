@@ -7,7 +7,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.project.global.GlobalExceptionHandler;
 import com.example.project.global.email.EmailSendLimiter.Limits;
+import com.example.project.security.auth.SignupVerificationService;
 
 /** 이메일 인증번호를 맞힐 때까지 넣거나 끝없이 보내지 못하는지, 실제 요청과 DB(H2)로 확인한다. */
 @DataJpaTest(properties = {
@@ -61,6 +61,7 @@ class EmailCodeLimitTest {
 
     @TestConfiguration
     @ComponentScan("com.example.project.global.email")
+    @Import(SignupVerificationService.class)
     static class EmailBeans {
         /** 비동기 발송을 같은 스레드에서 끝내, 결과를 기다리지 않고 확인한다. */
         @Bean
@@ -92,6 +93,7 @@ class EmailCodeLimitTest {
     void cleanUp() {
         jdbc.update("delete from email_auth");
         jdbc.update("delete from email_send_counts");
+        jdbc.update("delete from signup_tickets");
     }
 
     @Test
@@ -99,7 +101,7 @@ class EmailCodeLimitTest {
     void codeIsLockedAfterFiveFailures() throws Exception {
         send(EMAIL, HOME).andExpect(status().isOk());
         for (int i = 0; i < 5; i++) {
-            check(EMAIL, WRONG).andExpect(status().isOk()).andExpect(content().string("false"));
+            check(EMAIL, WRONG).andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(false));
         }
 
         check(EMAIL, sentCode()).andExpect(status().isBadRequest())
@@ -116,8 +118,8 @@ class EmailCodeLimitTest {
             check(EMAIL, WRONG);
         }
 
-        check(EMAIL, code).andExpect(status().isOk()).andExpect(content().string("true"));
-        check(EMAIL, code).andExpect(status().isOk()).andExpect(content().string("false"));
+        check(EMAIL, code).andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(true));
+        check(EMAIL, code).andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(false));
     }
 
     @Test
@@ -156,7 +158,7 @@ class EmailCodeLimitTest {
 
         aMinuteLater();
         send(EMAIL, HOME).andExpect(status().isOk());
-        check(EMAIL, sentCode()).andExpect(status().isOk()).andExpect(content().string("true"));
+        check(EMAIL, sentCode()).andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(true));
     }
 
     @Test

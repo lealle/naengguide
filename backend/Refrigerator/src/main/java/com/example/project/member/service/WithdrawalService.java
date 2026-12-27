@@ -69,7 +69,9 @@ public class WithdrawalService {
         leaveGroupBuys(userId, files);
         leaveChatRooms(user);
         PERSONAL_RECORDS.forEach(query -> run(query, Map.of("id", userId)));
-        run("delete from EmailAuth a where a.email = :email", Map.of("email", EmailAddress.normalize(user.getEmail())));
+        Map<String, Object> email = Map.of("email", EmailAddress.normalize(user.getEmail()));
+        run("delete from EmailAuth a where a.email = :email", email);
+        run("delete from SignupTicket t where t.email = :email", email);
 
         user.withdraw("withdrawn-" + UUID.randomUUID() + "@deleted.invalid",
                 passwordEncoder.encode(UUID.randomUUID().toString()));

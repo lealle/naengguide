@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,6 +42,7 @@ class RegisterFailureMessageTest {
     @Mock private AuthenticationManager authenticationManager;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private NeighborhoodRepository neighborhoodRepository;
+    @Mock private SignupVerificationService signupVerification;
 
     @InjectMocks private AuthenticationService service;
 
@@ -49,6 +51,8 @@ class RegisterFailureMessageTest {
     @BeforeEach
     void setUp() {
         controller = new AuthenticationController(service);
+        lenient().when(signupVerification.useTicket(any(), any(), any()))
+                .thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         lenient().when(usersRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         lenient().when(tokenRepository.findAllValidTokenByUser(any())).thenReturn(List.of());
         lenient().when(neighborhoodRepository.findById(11110L))
