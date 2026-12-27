@@ -103,23 +103,18 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       return;
     }
 
-    bool success = await _apiClient.requestEmailAuthCode(_emailController.text);
+    final error = await _apiClient.requestEmailAuthCode(_emailController.text);
+    if (!mounted) return;
 
-    if (success && mounted) {
+    if (error == null) {
       setState(() {
         _isVerificationCodeSent = true;
       });
       _startTimer();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('인증번호가 발송되었습니다.')));
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('인증번호 발송에 실패했습니다. 이메일 주소를 확인하거나 잠시 후 다시 시도해주세요.'),
-        ),
-      );
     }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error ?? '인증번호가 발송되었습니다.')));
   }
 
   /// 입력된 이메일 인증번호 검증 처리
@@ -131,32 +126,24 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       return;
     }
 
-    try {
-      bool success = await _apiClient.verifyEmailAuthCode(
-        // 이메일 검증(/email-verify 요청)
-        _emailController.text,
-        _verificationCodeController.text,
-      );
+    // 이메일 검증(/email-verify 요청)
+    final result = await _apiClient.verifyEmailAuthCode(
+      _emailController.text,
+      _verificationCodeController.text,
+    );
+    if (!mounted) return;
 
-      if (success) {
-        setState(() {
-          _isVerified = true;
-          _isTimerRunning = false;
-        });
-        _timer?.cancel();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('이메일 인증이 완료되었습니다.')));
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('인증번호가 일치하지 않습니다.')));
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('인증 중 오류가 발생했습니다: $e')));
+    // 확인이 끝났거나 이 번호를 더 쓸 수 없으면 남은 시간을 세지 않고, 바로 재전송할 수 있게 한다.
+    if (result.error == null || result.needsNewCode) {
+      _timer?.cancel();
+      setState(() {
+        _isVerified = result.error == null;
+        _isTimerRunning = false;
+      });
     }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(result.error ?? '이메일 인증이 완료되었습니다.')));
   }
 
   /// 닉네임 중복 여부 서버 확인

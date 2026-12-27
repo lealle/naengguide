@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.example.project.domain.chat.dto.ChatRoomType;
 import com.example.project.domain.groupbuy.domain.GroupBuyPost;
 import com.example.project.domain.groupbuy.repository.GroupBuyPostRepository;
+import com.example.project.global.email.EmailAddress;
 import com.example.project.global.exception.CustomException;
 import com.example.project.global.image.S3ImageService;
 import com.example.project.member.domain.Users;
@@ -68,7 +69,7 @@ public class WithdrawalService {
         leaveGroupBuys(userId, files);
         leaveChatRooms(user);
         PERSONAL_RECORDS.forEach(query -> run(query, Map.of("id", userId)));
-        run("delete from EmailAuth a where a.email = :email", Map.of("email", user.getEmail()));
+        run("delete from EmailAuth a where a.email = :email", Map.of("email", EmailAddress.normalize(user.getEmail())));
 
         user.withdraw("withdrawn-" + UUID.randomUUID() + "@deleted.invalid",
                 passwordEncoder.encode(UUID.randomUUID().toString()));

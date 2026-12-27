@@ -45,6 +45,10 @@ class GoogleAuthenticationResponse {
   }
 }
 
+/// 이메일 인증번호 확인 결과. 맞으면 [error]가 null이다.
+/// [needsNewCode]면 여러 번 틀려 지금 번호로는 더 확인할 수 없다.
+typedef EmailCodeCheck = ({String? error, bool needsNewCode});
+
 /// ---------------------------------------------
 /// 인증/회원 관련 API 통신을 담당하는 Client
 /// - GetX Service로 앱 전역에서 재사용
@@ -103,44 +107,38 @@ class AuthApiClient extends GetxService {
 
   /// =================================================
   /// 이메일 인증번호 발송 요청
+  /// - 보냈으면 null, 아니면 사용자에게 보일 이유
   /// =================================================
-  Future<bool> requestEmailAuthCode(String email) async {
+  Future<String?> requestEmailAuthCode(String email) async {
+    const fallback = '인증번호 발송에 실패했습니다. 이메일 주소를 확인하거나 잠시 후 다시 시도해주세요.';
     try {
       final response = await _dio.post(
         '/auth/email-request',
         queryParameters: {'email': email},
       );
-      if (response.statusCode == 200 && response.data == true) {
-        return true;
-      }
-      return false;
+      return response.data == true ? null : fallback;
     } on dio.DioException catch (e) {
-      print('DioError in requestEmailAuthCode: ${e.message}');
-      return false;
-    } catch (e) {
-      print('Unexpected error in requestEmailAuthCode: $e');
-      return false;
+      return serverErrorMessage(e, fallback: fallback);
     }
   }
 
   /// 이메일 인증번호 검증
-  Future<bool> verifyEmailAuthCode(String email, String code) async {
+  Future<EmailCodeCheck> verifyEmailAuthCode(String email, String code) async {
     try {
       final response = await _dio.post(
         '/auth/email-verify',
         queryParameters: {'email': email, 'code': code},
       );
-      if (response.statusCode == 200 && response.data is bool) {
-        return response.data;
-      } else {
-        return false;
-      }
+      return (
+        error: response.data == true ? null : '인증번호가 일치하지 않습니다.',
+        needsNewCode: false,
+      );
     } on dio.DioException catch (e) {
-      print('DioError in verifyEmailAuthCode: ${e.message}');
-      return false;
-    } catch (e) {
-      print('Unexpected error in verifyEmailAuthCode: $e');
-      return false;
+      final data = e.response?.data;
+      return (
+        error: serverErrorMessage(e, fallback: '인증번호를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'),
+        needsNewCode: data is Map && data['code'] == 'CODE_ATTEMPTS_EXCEEDED',
+      );
     }
   }
 
