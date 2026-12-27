@@ -8,6 +8,9 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.example.project.global.exception.CustomException;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -18,7 +21,16 @@ public class EmailAuthService {
 
     private final JavaMailSender mailSender;
     private final EmailAuthRepository emailAuthRepository;
+    private final EmailSendLimiter sendLimiter;
     private final SecureRandom secureRandom = new SecureRandom();
+
+    /** 방금 번호를 보냈으면 거절한다. 발송은 비동기라, 요청한 쪽에 바로 알리려면 발송 전에 부른다. */
+    @Transactional(readOnly = true)
+    public void requireReissuable(String email) {
+        if (emailAuthRepository.findById(email).filter(EmailAuth::issuedWithinInterval).isPresent()) {
+            throw new CustomException("인증번호를 방금 보냈습니다. 1분 뒤에 다시 요청해 주세요.", "CODE_REQUESTED_TOO_SOON");
+        }
+    }
 
     // 1. 인증 코드 발송 및 DB 저장
     @Async
@@ -26,14 +38,15 @@ public class EmailAuthService {
     public void sendAuthCode(String toEmail) {
         String authCode = String.format("%06d", secureRandom.nextInt(1000000));
         
-        EmailAuth emailAuth = emailAuthRepository.findById(toEmail)
-                .orElse(new EmailAuth());
-        
+        EmailAuth emailAuth = emailAuthRepository.findForUpdate(toEmail).orElseGet(EmailAuth::new);
+        if (emailAuth.issuedWithinInterval()) {
+            log.info("인증번호를 보낸 지 1분이 지나지 않아 다시 보내지 않음");
+            return;
+        }
+
         emailAuth.setEmail(toEmail);
-        emailAuth.setAuthCode(authCode);
-        emailAuth.setExpirationTime(LocalDateTime.now().plusMinutes(5));
-        
-        emailAuthRepository.save(emailAuth);
+        emailAuth.issue(authCode);
+        emailAuthRepository.saveAndFlush(emailAuth); // 저장하지 못한 번호는 보내지 않는다
         sendEmail(toEmail, authCode);
     }
 
@@ -55,8 +68,8 @@ public class EmailAuthService {
     // 3. 코드 검증
     @Transactional
     public boolean verifyCode(String email, String inputCode) {
-        return emailAuthRepository.findById(email)
-                .filter(auth -> !auth.isExpired() && auth.getAuthCode().equals(inputCode))
+        return emailAuthRepository.findForUpdate(email)
+                .filter(auth -> auth.matches(inputCode))
                 .map(auth -> {
                     emailAuthRepository.delete(auth); // 인증 성공 시 즉시 삭제
                     return true;
@@ -69,6 +82,7 @@ public class EmailAuthService {
     @Transactional
     public void cleanupExpiredAuth() {
         emailAuthRepository.deleteByExpirationTimeBefore(LocalDateTime.now());
+        sendLimiter.deletePastDays();
         log.info("만료된 이메일 인증 데이터 삭제 완료");
     }
 }

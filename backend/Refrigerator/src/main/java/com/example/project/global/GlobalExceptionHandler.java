@@ -22,6 +22,7 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.example.project.global.ai.AiServiceException;
+import com.example.project.global.email.EmailSendLimitException;
 import com.example.project.global.exception.CustomException;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -37,6 +38,7 @@ import lombok.extern.slf4j.Slf4j;
  * |---------------------------------------------------------|------|-----------------------|--------------------|
  * | 검증 실패·깨진 JSON·필수값 누락·타입 오류                  | 400  | INVALID_REQUEST       | 고정 문구(+필드명)   |
  * | CustomException                                         | 400  | 예외의 code           | 예외 메시지(도메인)   |
+ * | EmailSendLimitException                                 | 429  | 예외의 code           | 예외 메시지(도메인)   |
  * | 도메인 코드가 직접 던진 RuntimeException/IllegalArgument/IllegalState | 400 | BAD_REQUEST | 예외 메시지(도메인) |
  * | AuthenticationException                                 | 401  | UNAUTHORIZED          | 고정 문구           |
  * | AccessDeniedException                                   | 403  | FORBIDDEN             | 예외 메시지(도메인)   |
@@ -91,6 +93,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ErrorResponse> handleCustomException(CustomException e) {
         return respond(HttpStatus.BAD_REQUEST, e.getCode(), e.getMessage(), e, false);
+    }
+
+    @ExceptionHandler(EmailSendLimitException.class)
+    public ResponseEntity<ErrorResponse> handleEmailSendLimit(EmailSendLimitException e) {
+        return respond(HttpStatus.TOO_MANY_REQUESTS, e.getCode(), e.getMessage(), e, false);
     }
 
     @ExceptionHandler({ IllegalArgumentException.class, IllegalStateException.class })
