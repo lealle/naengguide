@@ -15,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,7 +23,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "chat_rooms")
+// 공구가 없는 방은 post_id 가 null 이라 이 제약에 걸리지 않는다
+@Table(name = "chat_rooms", uniqueConstraints =
+        @UniqueConstraint(name = "UK_CHAT_ROOM_POST", columnNames = "post_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE) // Builder 사용을 위해 추가
