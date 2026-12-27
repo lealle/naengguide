@@ -19,20 +19,7 @@ public class PantryService {
 
     private final PantryItemRepository pantryItemRepository;
 
-    private static final List<String> DEFAULT_PANTRY = List.of(
-        "마늘", "고추장", "설탕", "소금", "식용유"
-    );
-
-    @Transactional
-    public void seedDefaultIfEmpty(Long userId) {
-        List<PantryItem> current = pantryItemRepository.findActiveByUserId(userId);
-        if (!current.isEmpty()) return;
-
-        for (String name : DEFAULT_PANTRY) {
-            pantryItemRepository.save(new PantryItem(userId, name));
-        }
-    }
-
+    /** 회원이 직접 고른 조미료만 돌려준다. 고른 것이 없으면 빈 목록이다. */
     @Transactional(readOnly = true)
     public List<PantryItemDto> getActivePantryItemDtos(Long userId) {
         return pantryItemRepository.findActiveByUserId(userId).stream()

@@ -18,7 +18,7 @@ class PantryController extends GetxController {
   void onInit() {
     super.onInit();
     // 컨트롤러 생성 시 사용자의 조미료 목록을 서버에서 가져옵니다.
-    // (목록이 비어있으면 백엔드 로직에 의해 기본 5종이 자동 생성됨)
+    // (아직 고른 것이 없으면 빈 목록이 온다)
     fetchPantryItems();
   }
 
