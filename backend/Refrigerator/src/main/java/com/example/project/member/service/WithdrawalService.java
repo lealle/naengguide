@@ -49,6 +49,7 @@ public class WithdrawalService {
             "delete from Notification n where n.user.userId = :id",
             "delete from PostFavorite f where f.user.userId = :id",
             "delete from RecommendationLog l where l.user.userId = :id",
+            "delete from LoginSession s where s.userId = :id",
             "delete from Token t where t.user.userId = :id");
 
     private final UsersRepository users;

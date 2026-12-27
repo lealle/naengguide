@@ -52,10 +52,7 @@ import com.example.project.global.neighborhood.Neighborhood;
 import com.example.project.global.neighborhood.NeighborhoodRepository;
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
-import com.example.project.security.config.JwtService;
-import com.example.project.security.token.Token;
-import com.example.project.security.token.TokenRepository;
-import com.example.project.security.token.TokenType;
+import com.example.project.security.token.LoginSessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** 회원 탈퇴를 실제 로그인 토큰과 HTTP 진입점, H2로 확인한다. */
@@ -73,8 +70,7 @@ class WithdrawalIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
     @Autowired private PasswordEncoder encoder;
-    @Autowired private JwtService jwtService;
-    @Autowired private TokenRepository tokens;
+    @Autowired private LoginSessionService loginSessions;
     @Autowired private UsersRepository users;
     @Autowired private FoodCategoryRepository categories;
     @Autowired private NeighborhoodRepository neighborhoods;
@@ -318,9 +314,8 @@ class WithdrawalIntegrationTest {
     }
 
     private Login login(Users user) {
-        String access = jwtService.generateToken(user);
-        tokens.save(Token.builder().user(user).token(access).tokenType(TokenType.BEARER).build());
-        return new Login(user.getUserId(), user.getEmail(), access, jwtService.generateRefreshToken(user));
+        var opened = loginSessions.open(user);
+        return new Login(user.getUserId(), user.getEmail(), opened.accessToken(), opened.refreshToken());
     }
 
     private Users user(Login login) {

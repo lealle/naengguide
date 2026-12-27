@@ -30,6 +30,10 @@ public class JwtService {
     return extractClaim(token, Claims::getSubject);
   }
 
+  public String extractId(String token) {
+    return extractClaim(token, Claims::getId);
+  }
+
   public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
     final Claims claims = extractAllClaims(token);
     return claimsResolver.apply(claims);
@@ -43,17 +47,20 @@ public class JwtService {
       Map<String, Object> extraClaims,
       UserDetails userDetails
   ) {
-    return buildToken(extraClaims, userDetails, jwtExpiration);
+    return buildToken(extraClaims, shortId(), userDetails, jwtExpiration);
   }
 
+  /** jti 에 로그인 번호를 넣어, 로그아웃한 로그인의 재발급을 막을 수 있게 한다. */
   public String generateRefreshToken(
-      UserDetails userDetails
+      UserDetails userDetails,
+      String sessionId
   ) {
-    return buildToken(new HashMap<>(), userDetails, refreshExpiration);
+    return buildToken(new HashMap<>(), sessionId, userDetails, refreshExpiration);
   }
 
   private String buildToken(
           Map<String, Object> extraClaims,
+          String id,
           UserDetails userDetails,
           long expiration
   ) {
@@ -61,7 +68,7 @@ public class JwtService {
             .builder()
             .setClaims(extraClaims)
             .setSubject(userDetails.getUsername())
-            .setId(shortId())
+            .setId(id)
             .setIssuedAt(new Date(System.currentTimeMillis()))
             .setExpiration(new Date(System.currentTimeMillis() + expiration))
             .signWith(getSignInKey(), SignatureAlgorithm.HS256)
@@ -82,7 +89,7 @@ public class JwtService {
     return extractExpiration(token).before(new Date());
   }
 
-  private Date extractExpiration(String token) {
+  public Date extractExpiration(String token) {
     return extractClaim(token, Claims::getExpiration);
   }
 

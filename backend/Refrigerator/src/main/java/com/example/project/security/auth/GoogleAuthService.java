@@ -3,10 +3,7 @@ package com.example.project.security.auth;
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
 import com.example.project.security.auth.GoogleIdentityVerifier.GoogleIdentity;
-import com.example.project.security.config.JwtService;
-import com.example.project.security.token.Token;
-import com.example.project.security.token.TokenRepository;
-import com.example.project.security.token.TokenType;
+import com.example.project.security.token.LoginSessionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,8 +20,7 @@ public class GoogleAuthService {
 
     private final GoogleIdentityVerifier identityVerifier;
     private final UsersRepository usersRepository;
-    private final TokenRepository tokenRepository;
-    private final JwtService jwtService;
+    private final LoginSessionService loginSessionService;
     private final PasswordEncoder passwordEncoder;
 
     public GoogleAuthenticationResponse authenticateGoogleUser(String idToken) throws GeneralSecurityException, IOException {
@@ -53,14 +49,11 @@ public class GoogleAuthService {
                 throw new IllegalArgumentException("이메일로 가입한 계정입니다. 이메일과 비밀번호로 로그인해 주세요.");
             }
 
-            var jwtToken = jwtService.generateToken(user);
-            var refreshToken = jwtService.generateRefreshToken(user);
-            revokeAllUserTokens(user);
-            saveUserToken(user, jwtToken);
+            var tokens = loginSessionService.open(user);
 
             return GoogleAuthenticationResponse.builder()
-                    .token(jwtToken)
-                    .refreshToken(refreshToken)
+                    .token(tokens.accessToken())
+                    .refreshToken(tokens.refreshToken())
                     .newUser(false) // Indicate it's an existing user
                     .email(email) // Include email for consistency
                     .nickname(name) // Include nickname for consistency
@@ -68,30 +61,5 @@ public class GoogleAuthService {
                     .userId(user.getUserId())
                     .build();
         }
-    }
-
-    private void saveUserToken(Users user, String jwtToken) {
-        var token = Token.builder()
-                .user(user)
-                .token(jwtToken)
-                .tokenType(TokenType.BEARER)
-                .expired(false)
-                .revoked(false)
-                .build();
-        tokenRepository.save(token);
-    }
-
-    private void revokeAllUserTokens(Users user) {
-        var validUserTokens =
-                tokenRepository.findAllValidTokenByUser(user.getUserId());
-
-        if (validUserTokens.isEmpty()) return;
-
-        validUserTokens.forEach(token -> {
-            token.setExpired(true);
-            token.setRevoked(true);
-        });
-
-        tokenRepository.saveAll(validUserTokens);
     }
 }

@@ -21,7 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
-import com.example.project.security.config.JwtService;
+import com.example.project.security.token.LoginSessionService;
+import com.example.project.security.token.TokenRepository;
 
 /** 재발급 요청의 실패는 모두 401 이어야 앱이 "다시 로그인"과 "서버 장애"를 구분할 수 있다. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:refresh-token;MODE=Oracle;DB_CLOSE_DELAY=-1")
@@ -33,7 +34,8 @@ class RefreshTokenResponseTest {
     private static final AtomicLong SEQUENCE = new AtomicLong();
 
     @Autowired private MockMvc mvc;
-    @Autowired private JwtService jwtService;
+    @Autowired private LoginSessionService loginSessions;
+    @Autowired private TokenRepository tokens;
     @Autowired private UsersRepository usersRepository;
 
     private Users user;
@@ -46,7 +48,7 @@ class RefreshTokenResponseTest {
 
     @Test
     void 유효한_토큰이면_새_토큰과_사용자_번호를_준다() throws Exception {
-        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateRefreshToken(user)))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + loginSessions.open(user).refreshToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").value(not(blankOrNullString())))
                 .andExpect(jsonPath("$.user_id").value(user.getUserId()));
@@ -68,7 +70,8 @@ class RefreshTokenResponseTest {
 
     @Test
     void 탈퇴해서_없는_사용자의_토큰이면_401() throws Exception {
-        String token = jwtService.generateRefreshToken(user);
+        String token = loginSessions.open(user).refreshToken();
+        tokens.deleteAll();
         usersRepository.delete(user);
 
         mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))

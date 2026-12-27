@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
-import com.example.project.security.config.JwtService;
+import com.example.project.security.token.LoginSessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** 토큰의 시각은 초 단위다. 같은 1초 안에 로그인이나 재발급을 되풀이해도 되는지 확인한다. */
@@ -40,7 +40,7 @@ class RepeatedLoginTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
-    @Autowired private JwtService jwtService;
+    @Autowired private LoginSessionService loginSessions;
     @Autowired private PasswordEncoder encoder;
     @Autowired private UsersRepository users;
 
@@ -71,7 +71,7 @@ class RepeatedLoginTest {
     @Test
     @DisplayName("곧바로 다시 재발급받아도 된다")
     void canRenewAgainWithinTheSameSecond() throws Exception {
-        String refreshToken = jwtService.generateRefreshToken(user);
+        String refreshToken = loginSessions.open(user).refreshToken();
         Set<String> tokens = new HashSet<>();
         for (int i = 0; i < TIMES; i++) {
             tokens.add(accessToken(mvc.perform(post("/api/v1/auth/refresh-token")
