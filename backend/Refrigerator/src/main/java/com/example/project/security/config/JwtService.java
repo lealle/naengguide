@@ -9,6 +9,7 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -60,10 +61,16 @@ public class JwtService {
             .builder()
             .setClaims(extraClaims)
             .setSubject(userDetails.getUsername())
+            .setId(shortId())
             .setIssuedAt(new Date(System.currentTimeMillis()))
             .setExpiration(new Date(System.currentTimeMillis() + expiration))
             .signWith(getSignInKey(), SignatureAlgorithm.HS256)
             .compact();
+  }
+
+  /** 시각이 초 단위라, 같은 1초 안에 만든 토큰도 서로 달라지게 한다. 토큰 열이 255자라 짧게 만든다. */
+  private static String shortId() {
+    return Long.toString(ThreadLocalRandom.current().nextLong(1L << 40), 36);
   }
 
   public boolean isTokenValid(String token, UserDetails userDetails) {

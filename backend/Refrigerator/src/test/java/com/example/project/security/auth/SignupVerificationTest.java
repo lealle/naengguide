@@ -197,9 +197,7 @@ class SignupVerificationTest {
         return send("/api/v1/auth/register", body);
     }
 
-    /** 같은 1초 안에 만든 토큰은 값이 같아 저장하지 못하므로, 앞서 만든 토큰을 먼저 지운다. */
     private ResultActions login(String address, String password) throws Exception {
-        jdbc.update("delete from token");
         return send("/api/v1/auth/authenticate", Map.of("email", address, "password", password));
     }
 
