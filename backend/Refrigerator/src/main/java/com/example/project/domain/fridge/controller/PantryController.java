@@ -28,7 +28,6 @@ public class PantryController {
             throw new IllegalStateException("인증이 필요합니다. Authorization: Bearer <accessToken> 헤더를 확인하세요.");
         }
         Long userId = userDetails.getUserId();
-        pantryService.seedDefaultIfEmpty(userId);
         return ResponseEntity.ok(pantryService.getActivePantryItemDtos(userId));
     }
 

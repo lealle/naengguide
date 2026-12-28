@@ -33,7 +33,6 @@ public class RecommendService {
     public RecommendResponse recommend3OnlyAllowed(Long userId) {
         if (userId == null) throw new IllegalArgumentException("userId is required");
 
-        pantryService.seedDefaultIfEmpty(userId);
         Set<String> pantryNames = pantryService.getActivePantryNames(userId);
 
         List<FridgeItem> fridgeItems = fridgeItemRepository.findActiveItems(userId);
@@ -117,6 +116,11 @@ public class RecommendService {
         return allowed;
     }
 
+    /** 빈칸으로 두면 AI 가 조미료를 임의로 채울 수 있어 없다고 분명히 적는다. */
+    private String describePantry(Set<String> pantryNames) {
+        return pantryNames.isEmpty() ? "(없음)" : String.join(", ", pantryNames);
+    }
+
     private String toJson(Object o) {
         try { return objectMapper.writeValueAsString(o); }
         catch (Exception e) { return "[]"; }
@@ -155,7 +159,7 @@ public class RecommendService {
     	            }
     	          ]
     	        }
-        """.formatted(String.join(", ", pantryNames), toJson(fridge));
+        """.formatted(describePantry(pantryNames), toJson(fridge));
     }
 //    """.formatted(today, today, now, today);;
 
@@ -170,7 +174,7 @@ public class RecommendService {
         (참고) 이전 잘못된 응답: %s
 
         출력 스키마: { "recipes": [ { "title", "summary", "estimatedMinutes", "difficulty", "ingredients": ["재료명"], "steps": ["..."] } ] }
-        """.formatted(String.join(", ", pantryNames), toJson(fridge), safeBadSummary(bad));
+        """.formatted(describePantry(pantryNames), toJson(fridge), safeBadSummary(bad));
     }
 
     private String safeBadSummary(RecommendResponse bad) {
