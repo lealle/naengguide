@@ -6,7 +6,8 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "groupbuy_participants")
+@Table(name = "groupbuy_participants", uniqueConstraints =
+        @UniqueConstraint(name = "UK_GROUPBUY_PARTICIPANT", columnNames = {"post_id", "user_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
