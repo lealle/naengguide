@@ -6,9 +6,7 @@ import com.example.project.global.neighborhood.NeighborhoodRepository;
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
 import com.example.project.security.config.JwtService;
-import com.example.project.security.token.Token;
-import com.example.project.security.token.TokenRepository;
-import com.example.project.security.token.TokenType;
+import com.example.project.security.token.LoginSessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,7 +35,7 @@ import java.util.Optional;
 public class AuthenticationService {
 
 	private final UsersRepository repository;
-	private final TokenRepository tokenRepository;
+	private final LoginSessionService loginSessionService;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
 	private final AuthenticationManager authenticationManager;
@@ -76,16 +74,11 @@ public class AuthenticationService {
 			var savedUser = repository.save(user);
 			repository.flush(); // 확인값과 함께 커밋되므로, 겹치는 이메일은 여기서 알아내 이유를 알린다
 
-			// JWT 토큰 및 리프레시 토큰 생성
-			var jwtToken = jwtService.generateToken(user);
-			var refreshToken = jwtService.generateRefreshToken(user);
-
-			// 사용자 토큰 저장
-			saveUserToken(savedUser, jwtToken);
+			var tokens = loginSessionService.open(savedUser);
 
 			return AuthenticationResponse.builder()
-					.accessToken(jwtToken)
-					.refreshToken(refreshToken)
+					.accessToken(tokens.accessToken())
+					.refreshToken(tokens.refreshToken())
 					.userId(user.getUserId()) // DB에 저장된 user의 ID 반환
 					.onboardingSurveyCompleted(false)
 					.build();
@@ -138,63 +131,26 @@ public class AuthenticationService {
 		// 인증 성공 시 사용자 조회
 		var user = repository.findByEmail(email).orElseThrow();
 
-		// JWT 및 Refresh Token 생성
-		var jwtToken = jwtService.generateToken(user);
-		var refreshToken = jwtService.generateRefreshToken(user);
-
-		// 기존 토큰 모두 폐기
-		revokeAllUserTokens(user);
-
-		// 새 토큰 저장
-		saveUserToken(user, jwtToken);
+		var tokens = loginSessionService.open(user);
 
 		return AuthenticationResponse.builder()
-				.accessToken(jwtToken)
-				.refreshToken(refreshToken)
+				.accessToken(tokens.accessToken())
+				.refreshToken(tokens.refreshToken())
 				.userId(user.getUserId()) // 로그인 성공한 사용자 ID 반환
 				.onboardingSurveyCompleted(user.getOnboardingSurveyCompleted())
 				.build();
 	}
 
 	/**
-	 * 사용자 토큰 저장
-	 */
-	private void saveUserToken(Users user, String jwtToken) {
-		var token = Token.builder().user(user).token(jwtToken).tokenType(TokenType.BEARER).expired(false).revoked(false)
-				.build();
-		tokenRepository.save(token);
-	}
-
-	/**
-	 * 해당 사용자의 모든 기존 토큰을 만료 처리
-	 */
-	private void revokeAllUserTokens(Users user) {
-		var validUserTokens = tokenRepository.findAllValidTokenByUser(user.getUserId());
-
-		if (validUserTokens.isEmpty())
-			return;
-
-		validUserTokens.forEach(token -> {
-			token.setExpired(true);
-			token.setRevoked(true);
-		});
-
-		tokenRepository.saveAll(validUserTokens);
-	}
-
-	/**
 	 * Refresh Token을 이용해 Access Token 재발급.
-	 * 토큰이 없거나 틀리거나 만료됐으면 모두 401 이다. 앱은 401 일 때만 로그인 정보를 지운다.
+	 * 토큰이 없거나 틀리거나 만료됐거나, 로그아웃한 로그인의 것이면 모두 401 이다. 앱은 401 일 때만 로그인 정보를 지운다.
 	 */
 	public void refreshToken(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		final String refreshToken = bearerToken(request);
 		final Users user = userOfValidToken(refreshToken);
 
-		var accessToken = jwtService.generateToken(user);
-
-		// 기존 토큰 폐기 후 새 토큰 저장
-		revokeAllUserTokens(user);
-		saveUserToken(user, accessToken);
+		final String accessToken = loginSessionService.renew(user, refreshToken)
+				.orElseThrow(() -> new BadCredentialsException("refresh token is not valid"));
 
 		var authResponse = AuthenticationResponse.builder().accessToken(accessToken).refreshToken(refreshToken)
 				.userId(user.getUserId()).build();
@@ -250,16 +206,12 @@ public class AuthenticationService {
 	        // 3. 사용자 저장
 	        var savedUser = repository.save(user);
 
-	        // 4. JWT 토큰 및 리프레시 토큰 생성 (로그인 세션 유지용)
-	        var jwtToken = jwtService.generateToken(savedUser);
-	        var refreshToken = jwtService.generateRefreshToken(savedUser);
-
-	        // 5. 토큰 저장 (기존 saveUserToken 메서드 활용)
-	        saveUserToken(savedUser, jwtToken);
+	        // 4. 로그인 시작
+	        var tokens = loginSessionService.open(savedUser);
 
 	        return AuthenticationResponse.builder()
-	                .accessToken(jwtToken)
-	                .refreshToken(refreshToken)
+	                .accessToken(tokens.accessToken())
+	                .refreshToken(tokens.refreshToken())
 	                .userId(savedUser.getUserId())
 	                .onboardingSurveyCompleted(false)
 	                .build();

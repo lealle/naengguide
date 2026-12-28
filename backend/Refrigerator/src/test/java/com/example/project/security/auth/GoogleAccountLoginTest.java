@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +32,8 @@ import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
 import com.example.project.security.auth.GoogleIdentityVerifier.GoogleIdentity;
 import com.example.project.security.config.JwtService;
-import com.example.project.security.token.TokenRepository;
+import com.example.project.security.token.LoginSessionService;
+import com.example.project.security.token.LoginSessionService.IssuedTokens;
 
 /** 구글 계정은 구글이 확인한 토큰으로만 만들고 들어갈 수 있는지 확인한다. */
 @ExtendWith(MockitoExtension.class)
@@ -45,7 +45,7 @@ class GoogleAccountLoginTest {
     @Mock private GoogleIdentityVerifier identityVerifier;
     @Mock private GoogleAuthService unusedGoogleAuthService;
     @Mock private UsersRepository usersRepository;
-    @Mock private TokenRepository tokenRepository;
+    @Mock private LoginSessionService loginSessionService;
     @Mock private JwtService jwtService;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private NeighborhoodRepository neighborhoodRepository;
@@ -58,10 +58,8 @@ class GoogleAccountLoginTest {
 
     @BeforeEach
     void setUp() {
-        googleLogin = new GoogleAuthService(identityVerifier, usersRepository, tokenRepository, jwtService, passwordEncoder);
-        lenient().when(jwtService.generateToken(any())).thenReturn("access");
-        lenient().when(jwtService.generateRefreshToken(any())).thenReturn("refresh");
-        lenient().when(tokenRepository.findAllValidTokenByUser(any())).thenReturn(List.of());
+        googleLogin = new GoogleAuthService(identityVerifier, usersRepository, loginSessionService, passwordEncoder);
+        lenient().when(loginSessionService.open(any())).thenReturn(new IssuedTokens("access", "refresh"));
         lenient().when(neighborhoodRepository.findById(any())).thenReturn(Optional.of(new Neighborhood(11110L, "서울특별시", "종로구")));
     }
 
@@ -75,7 +73,7 @@ class GoogleAccountLoginTest {
         assertThatThrownBy(() -> emailLogin.authenticate(request)).isInstanceOf(BadCredentialsException.class);
 
         verifyNoInteractions(authenticationManager);
-        verify(tokenRepository, never()).save(any());
+        verify(loginSessionService, never()).open(any());
     }
 
     @Test
@@ -134,7 +132,7 @@ class GoogleAccountLoginTest {
         assertThatThrownBy(() -> googleLogin.authenticateGoogleUser("id-token"))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        verify(tokenRepository, never()).save(any());
+        verify(loginSessionService, never()).open(any());
     }
 
     private Users user(String rawPassword) {

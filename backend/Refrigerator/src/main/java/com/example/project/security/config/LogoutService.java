@@ -5,6 +5,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.stereotype.Service;
 
+import com.example.project.security.token.LoginSessionService;
 import com.example.project.security.token.TokenRepository;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 public class LogoutService implements LogoutHandler {
 
   private final TokenRepository tokenRepository;
+  private final LoginSessionService loginSessionService;
 
   @Override
   public void logout(
@@ -32,9 +34,7 @@ public class LogoutService implements LogoutHandler {
     var storedToken = tokenRepository.findByToken(jwt)
         .orElse(null);
     if (storedToken != null) {
-      storedToken.setExpired(true);
-      storedToken.setRevoked(true);
-      tokenRepository.save(storedToken);
+      loginSessionService.close(storedToken);
       SecurityContextHolder.clearContext();
     }
   }

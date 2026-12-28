@@ -13,6 +13,7 @@ import com.example.project.global.image.S3ImageService;
 import com.example.project.member.domain.Users;
 import com.example.project.member.dto.UserResponseDto;
 import com.example.project.member.repository.UsersRepository;
+import com.example.project.security.token.LoginSessionService;
 import com.example.project.security.user.ChangePasswordRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class UsersService {
     private final UsersRepository repository;
 
     private final S3ImageService s3ImageService;
+    private final LoginSessionService loginSessionService;
 
     /**
      * 닉네임 중복 여부 확인
@@ -60,6 +62,14 @@ public class UsersService {
     }
     
     
+    /** 비밀번호를 바꾸고, 바꾼 기기만 남긴 채 다른 기기의 로그인을 끝낸다. */
+    @Transactional
+    public void changePasswordAndEndOtherLogins(ChangePasswordRequest request, Principal connectedUser, String accessToken) {
+        changePassword(request, connectedUser);
+        loginSessionService.closeOthers(
+                (Users) ((UsernamePasswordAuthenticationToken) connectedUser).getPrincipal(), accessToken);
+    }
+
     /**
      * 사용자의 FCM 토큰을 데이터베이스에 반영하는 서비스 메서드
      * @Transactional: 이 메서드 안의 작업이 하나라도 실패하면 DB 수정을 없던 일로 되돌립니다(Rollback).

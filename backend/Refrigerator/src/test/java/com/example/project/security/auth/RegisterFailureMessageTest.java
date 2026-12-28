@@ -7,7 +7,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -28,7 +27,7 @@ import com.example.project.global.neighborhood.NeighborhoodRepository;
 import com.example.project.member.domain.Users;
 import com.example.project.member.repository.UsersRepository;
 import com.example.project.security.config.JwtService;
-import com.example.project.security.token.TokenRepository;
+import com.example.project.security.token.LoginSessionService;
 
 /** 가입이 실패했을 때 실제 이유를 알려 주는지 확인한다. */
 @ExtendWith(MockitoExtension.class)
@@ -37,7 +36,7 @@ class RegisterFailureMessageTest {
     private static final String EMAIL = "new@example.com";
 
     @Mock private UsersRepository usersRepository;
-    @Mock private TokenRepository tokenRepository;
+    @Mock private LoginSessionService loginSessionService;
     @Mock private JwtService jwtService;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private PasswordEncoder passwordEncoder;
@@ -54,7 +53,6 @@ class RegisterFailureMessageTest {
         lenient().when(signupVerification.useTicket(any(), any(), any()))
                 .thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         lenient().when(usersRepository.save(any())).thenAnswer(call -> call.getArgument(0));
-        lenient().when(tokenRepository.findAllValidTokenByUser(any())).thenReturn(List.of());
         lenient().when(neighborhoodRepository.findById(11110L))
                 .thenReturn(Optional.of(new Neighborhood(11110L, "서울특별시", "종로구")));
     }

@@ -3,12 +3,14 @@ package com.example.project.member.controller;
 import java.security.Principal;
 import java.util.Map;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -39,9 +41,10 @@ public class UsersController {
     @PostMapping("/change-password")
     public ResponseEntity<String> changePassword(
             @RequestBody ChangePasswordRequest req,
-            Principal principal) {
+            Principal principal,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
 
-        service.changePassword(req, principal);
+        service.changePasswordAndEndOtherLogins(req, principal, authorization.substring("Bearer ".length()));
         return ResponseEntity.ok("비밀번호가 변경되었습니다.");
     }
 
